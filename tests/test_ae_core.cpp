@@ -1,6 +1,7 @@
 // ADR: docs/adr/0009-language-parsers.md, docs/adr/0013-benchmarks-and-verification.md
 #include "ae_c_api.h"
 #include "engine_pipeline.hpp"
+#include "wave_neural_core.hpp"
 #include "lang/en/parser.hpp"
 #include "lang/interface.hpp"
 #include "lang/parser.hpp"
@@ -13,6 +14,28 @@
 
 int main() {
     using namespace ae::mind;
+
+    // Wave front: forward propagation is same-tick queued, feedback is visible
+    // only after the next step, which preserves the layered DAG contract.
+    WaveNeuralCore::Activation nonlinear;
+    nonlinear.coefficients[1] = 1.0F;
+    nonlinear.coefficients[2] = 0.25F;
+    nonlinear.coefficients[5] = -0.05F;
+    WaveNeuralCore wave_core(3, 2, nonlinear);
+    wave_core.add_edge(0, 1, 2.0F);
+    wave_core.add_edge(1, 2, 0.5F);
+    wave_core.add_edge(2, 0, -1.0F, true);
+    wave_core.inject(0, {1.0F, -2.0F});
+    assert(wave_core.step() == 1);
+    assert(wave_core.value(1)[0] == 0.0F);
+    assert(wave_core.step() == 1);
+    const auto activated = nonlinear(1.0F);
+    assert(std::fabs(wave_core.value(1)[0] - nonlinear(2.0F * activated)) < 1e-6F);
+    assert(std::fabs(wave_core.value(1)[1] - nonlinear(2.0F * nonlinear(-2.0F))) < 1e-6F);
+    assert(wave_core.value(2)[0] == 0.0F);
+    assert(wave_core.step() == 1);
+    assert(std::fabs(wave_core.value(2)[0] - nonlinear(0.5F * nonlinear(2.0F * activated))) < 1e-6F);
+    assert(std::fabs(wave_core.value(2)[1] - nonlinear(0.5F * nonlinear(2.0F * nonlinear(-2.0F)))) < 1e-6F);
 
     ae::lang::ru::Parser russian_parser;
     ae::lang::en::Parser english_parser;
