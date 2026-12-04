@@ -21,7 +21,12 @@ int main() {
     nonlinear.coefficients[1] = 1.0F;
     nonlinear.coefficients[2] = 0.25F;
     nonlinear.coefficients[5] = -0.05F;
-    WaveNeuralCore wave_core(3, 2, nonlinear);
+    WaveNeuralCore wave_core(3, 2, nonlinear, 1);
+    WaveNeuralCore::GlobalParameters wave_parameters;
+    wave_parameters.coefficient_learning_rate = 0.0F;
+    wave_parameters.feedback_learning_rate = 0.0F;
+    wave_parameters.temperature_limit = 100.0F;
+    wave_core.set_parameters(wave_parameters);
     wave_core.add_edge(0, 1, 2.0F);
     wave_core.add_edge(1, 2, 0.5F);
     wave_core.add_edge(2, 0, -1.0F, true);

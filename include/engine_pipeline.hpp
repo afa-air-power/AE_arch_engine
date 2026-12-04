@@ -15,6 +15,7 @@
 #include "taylor_intent_kernel.hpp"
 #include "thought_graph.hpp"
 #include "time_ray_ast.hpp"
+#include "wave_neural_core.hpp"
 
 #include <array>
 #include <cstdint>
@@ -34,6 +35,7 @@ struct InferenceResult {
     int centroid_hops = 0;
     int max_flow = 0;
     int path_bottleneck = 0;
+    float wave_temperature = 0.0F;
     std::vector<int> optimal_path;
     TimeRayReport time_ray;
     ASTPromptResult ast;
@@ -56,6 +58,7 @@ struct CoreSignals {
     int centroid_hops = 0;
     int max_flow = 0;
     int path_bottleneck = 0;
+    float wave_temperature = 0.0F;
     std::vector<int> optimal_path;
     double latency_us = 0.0;
 };

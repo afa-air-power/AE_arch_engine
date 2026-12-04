@@ -26,6 +26,16 @@ public:
         CONTEXT_READER
     };
 
+    struct GlobalParameters {
+        Scalar temperature_gain = 1.0F;
+        Scalar temperature_limit = 4.0F;
+        Scalar context_gain = 1.0F;
+        Scalar feedback_learning_rate = 0.00001F;
+        Scalar coefficient_learning_rate = 0.00001F;
+        Scalar oscillation_epsilon = 0.001F;
+        Scalar damping = 1.0F;
+    };
+
     // f(x) = c0 + c1*tanh(x) + ... + c5*tanh(x)^5.
     struct Activation {
         std::array<Scalar, MAX_POLYNOMIAL_DEGREE + 1> coefficients{};
@@ -52,6 +62,7 @@ public:
         std::uint32_t destination = 0;
         Scalar weight = 0.0F;
         bool feedback = false;
+        Scalar previous_signal = 0.0F;
     };
 
     WaveNeuralCore(std::size_t neuron_count, std::size_t vector_dimension,
@@ -76,6 +87,12 @@ public:
     [[nodiscard]] std::size_t neuron_count() const noexcept { return outgoing_.size(); }
     [[nodiscard]] std::size_t vector_dimension() const noexcept { return dimension_; }
     [[nodiscard]] std::size_t worker_count() const noexcept { return worker_count_; }
+
+    [[nodiscard]] const GlobalParameters& parameters() const noexcept { return parameters_; }
+
+    void set_parameters(GlobalParameters parameters) noexcept {
+        parameters_ = parameters;
+    }
 
     void set_worker_count(std::size_t count) noexcept {
         worker_count_ = normalise_worker_count(count, neuron_count());
@@ -125,7 +142,10 @@ public:
     [[nodiscard]] std::size_t step() {
         std::fill(next_pending_.begin(), next_pending_.end(), 0.0F);
         std::fill(next_context_.begin(), next_context_.end(), 0.0F);
-        const Scalar temperature = signal_sum(pending_);
+        const Scalar raw_temperature = signal_sum(pending_);
+        const Scalar temperature = std::clamp(
+            raw_temperature * parameters_.temperature_gain,
+            -parameters_.temperature_limit, parameters_.temperature_limit);
         const std::size_t workers = std::min(worker_count_, neuron_count());
         std::vector<std::vector<Scalar>> local_waves(
             workers, std::vector<Scalar>(state_.size(), 0.0F));
@@ -144,8 +164,16 @@ public:
                 for (std::size_t component = 0; component < dimension_; ++component) {
                     const Scalar input = pending_[offset + component] +
                         context_[offset + component] * context_gains_[source];
-                    state_scratch_[offset + component] =
-                        activations_[source](input);
+                    auto& activation = activations_[source];
+                    const Scalar oscillation = std::abs(input);
+                    const Scalar transfer = std::clamp(
+                        1.0F - oscillation / parameters_.oscillation_epsilon,
+                        -1.0F, 1.0F) * parameters_.coefficient_learning_rate;
+                    if (input != 0.0F) {
+                        activation.coefficients[0] -= transfer;
+                        activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
+                    }
+                    state_scratch_[offset + component] = activation(input);
                     changed = changed || input != 0.0F;
                 }
                 if (!changed) continue;
@@ -157,12 +185,21 @@ public:
                             state_scratch_[offset + component] * scale;
                     }
                 }
-                for (const Edge& edge : outgoing_[source]) {
+                for (Edge& edge : outgoing_[source]) {
                     const std::size_t destination =
                         static_cast<std::size_t>(edge.destination) * dimension_;
                     for (std::size_t component = 0; component < dimension_; ++component) {
                         local_waves[worker][destination + component] +=
                             state_scratch_[offset + component] * edge.weight * scale;
+                        if (edge.feedback) {
+                            const Scalar delta = std::clamp(
+                                std::abs(scale) - std::abs(edge.previous_signal),
+                                -parameters_.temperature_limit,
+                                parameters_.temperature_limit);
+                            const Scalar correction = parameters_.feedback_learning_rate * delta;
+                            edge.weight = std::clamp(edge.weight + correction, -1.0F, 1.0F);
+                            edge.previous_signal = scale;
+                        }
                     }
                 }
             }
@@ -248,6 +285,7 @@ private:
     }
 
     std::size_t dimension_;
+    GlobalParameters parameters_{};
     std::vector<Activation> activations_;
     std::vector<NodeRole> roles_;
     std::vector<Scalar> context_gains_;

@@ -146,6 +146,19 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
     }
 
     signals.intent = intent_kernel_.forward_taylor(features);
+    // ADR-0015: the controller starts a request-local wave. The graph's
+    // topology remains the shared source for the flow and verified path.
+    WaveNeuralCore wave(DEFAULT_SUBGRAPH_NODES, 1, WaveNeuralCore::Activation::tanh(), 1);
+    wave.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
+    for (const auto& edge : thought_graph_.all_edges) {
+        if (edge.u == edge.v) continue;
+        const auto from = static_cast<std::size_t>(std::min(edge.u, edge.v));
+        const auto to = static_cast<std::size_t>(std::max(edge.u, edge.v));
+        wave.add_edge(from, to, static_cast<float>(edge.weight) / 1000.0F);
+    }
+    wave.inject(0, {signals.intent[0]});
+    for (int tick = 0; tick < 3; ++tick) (void)wave.step();
+    signals.wave_temperature = wave.temperature();
     const auto morpheme_analysis = trie_.compile_morpheme_analysis(query, signals.intent);
     signals.morpheme_mask = morpheme_analysis.mask;
     signals.matched_morphemes = morpheme_analysis.matched_morphemes;
@@ -262,6 +275,7 @@ InferenceResult AEEnginePipeline::infer(std::string_view query,
     res.centroid_hops = signals.centroid_hops;
     res.max_flow = signals.max_flow;
     res.path_bottleneck = signals.path_bottleneck;
+    res.wave_temperature = signals.wave_temperature;
     res.optimal_path = std::move(signals.optimal_path);
     res.latency_us = signals.latency_us;
 
