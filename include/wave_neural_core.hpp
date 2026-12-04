@@ -1,26 +1,32 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 #include <vector>
 
 namespace ae::mind {
 
-// Discrete wave propagation over a layered graph. Forward edges form the DAG;
-// feedback edges are delayed and therefore affect the following tick.
+// Synchronous sparse wave graph. Forward links can be layered as a DAG;
+// feedback links are delayed because every step writes only to next_pending.
 class WaveNeuralCore {
 public:
     using Scalar = float;
     using Vector = std::vector<Scalar>;
     static constexpr std::size_t MAX_POLYNOMIAL_DEGREE = 5;
 
-    // f(x) = c0 + c1*tanh(x) + c2*tanh(x)^2 + ... + c5*tanh(x)^5.
-    // Coefficients are per component, so the nonlinearity can be changed
-    // without changing graph topology or propagation code.
+    enum class NodeRole : std::uint8_t {
+        STANDARD,
+        CONTEXT_CONTROLLER,
+        CONTEXT_READER
+    };
+
+    // f(x) = c0 + c1*tanh(x) + ... + c5*tanh(x)^5.
     struct Activation {
         std::array<Scalar, MAX_POLYNOMIAL_DEGREE + 1> coefficients{};
 
@@ -36,9 +42,9 @@ public:
         }
 
         static Activation tanh() noexcept {
-            Activation activation;
-            activation.coefficients[1] = 1.0F;
-            return activation;
+            Activation result;
+            result.coefficients[1] = 1.0F;
+            return result;
         }
     };
 
@@ -49,32 +55,54 @@ public:
     };
 
     WaveNeuralCore(std::size_t neuron_count, std::size_t vector_dimension,
-                   Activation activation = Activation::tanh())
-        : dimension_(vector_dimension), activation_(activation),
+                   Activation default_activation = Activation::tanh(),
+                   std::size_t worker_count = 0)
+        : dimension_(vector_dimension),
+          activations_(neuron_count, default_activation),
+          roles_(neuron_count, NodeRole::STANDARD),
+          context_gains_(neuron_count, 1.0F),
           state_(neuron_count * vector_dimension, 0.0F),
-          pending_(state_.size(), 0.0F), next_pending_(state_.size(), 0.0F),
-          outgoing_(neuron_count) {
+          pending_(state_.size(), 0.0F),
+          next_pending_(state_.size(), 0.0F),
+          context_(state_.size(), 0.0F),
+          next_context_(state_.size(), 0.0F),
+          outgoing_(neuron_count),
+          worker_count_(normalise_worker_count(worker_count, neuron_count)) {
         if (neuron_count == 0 || vector_dimension == 0) {
             throw std::invalid_argument("WaveNeuralCore requires non-zero sizes");
         }
     }
 
-    [[nodiscard]] std::size_t neuron_count() const noexcept {
-        return outgoing_.size();
+    [[nodiscard]] std::size_t neuron_count() const noexcept { return outgoing_.size(); }
+    [[nodiscard]] std::size_t vector_dimension() const noexcept { return dimension_; }
+    [[nodiscard]] std::size_t worker_count() const noexcept { return worker_count_; }
+
+    void set_worker_count(std::size_t count) noexcept {
+        worker_count_ = normalise_worker_count(count, neuron_count());
     }
 
-    [[nodiscard]] std::size_t vector_dimension() const noexcept {
-        return dimension_;
+    void set_activation(std::size_t neuron, Activation activation) {
+        check_node(neuron);
+        activations_[neuron] = activation;
     }
 
-    void set_activation(Activation activation) noexcept {
-        activation_ = activation;
+    [[nodiscard]] const Activation& activation(std::size_t neuron) const {
+        check_node(neuron);
+        return activations_[neuron];
     }
 
-    [[nodiscard]] const Activation& activation() const noexcept {
-        return activation_;
+    void set_node_role(std::size_t neuron, NodeRole role, Scalar context_gain = 1.0F) {
+        check_node(neuron);
+        roles_[neuron] = role;
+        context_gains_[neuron] = context_gain;
     }
 
+    [[nodiscard]] NodeRole node_role(std::size_t neuron) const {
+        check_node(neuron);
+        return roles_[neuron];
+    }
+
+    // Sparse graph: only explicitly added links consume edge storage/work.
     void add_edge(std::size_t source, std::size_t destination, Scalar weight,
                   bool feedback = false) {
         check_node(source);
@@ -83,45 +111,86 @@ public:
             Edge{static_cast<std::uint32_t>(destination), weight, feedback});
     }
 
-    // Adds an external wave to the input buffer. It is consumed on the next tick.
     void inject(std::size_t neuron, const Vector& wave) {
         check_node(neuron);
         if (wave.size() != dimension_) {
             throw std::invalid_argument("wave dimension does not match core");
         }
-        add_to(pending_, neuron, wave, 1.0F);
+        add_to(pending_, neuron, wave);
     }
 
-    // Applies the accumulated front, then emits weighted fronts to the next tick.
-    // All edges are synchronous: feedback can never modify a neuron in the same
-    // tick in which it was produced.
+    // Runs one synchronous tick. Workers process disjoint source ranges into
+    // private accumulators; deterministic reduction then merges them. This avoids
+    // data races on fan-in nodes while retaining parallel propagation.
     [[nodiscard]] std::size_t step() {
         std::fill(next_pending_.begin(), next_pending_.end(), 0.0F);
-        std::size_t active = 0;
-        for (std::size_t source = 0; source < neuron_count(); ++source) {
-            const std::size_t offset = source * dimension_;
-            bool changed = false;
-            for (std::size_t component = 0; component < dimension_; ++component) {
-                const Scalar delta = pending_[offset + component];
-                state_[offset + component] =
-                    activation_(state_[offset + component] + delta);
-                changed = changed || delta != 0.0F;
-            }
-            if (!changed) continue;
-            ++active;
-            for (const Edge& edge : outgoing_[source]) {
-                const std::size_t destination_offset =
-                    static_cast<std::size_t>(edge.destination) * dimension_;
+        std::fill(next_context_.begin(), next_context_.end(), 0.0F);
+        const Scalar temperature = signal_sum(pending_);
+        const std::size_t workers = std::min(worker_count_, neuron_count());
+        std::vector<std::vector<Scalar>> local_waves(
+            workers, std::vector<Scalar>(state_.size(), 0.0F));
+        std::vector<std::vector<Scalar>> local_context(
+            workers, std::vector<Scalar>(state_.size(), 0.0F));
+        std::vector<std::size_t> local_active(workers, 0);
+        std::vector<std::thread> threads;
+        threads.reserve(workers > 1 ? workers : 0);
+
+        const auto run = [&](std::size_t worker) {
+            const std::size_t begin = neuron_count() * worker / workers;
+            const std::size_t end = neuron_count() * (worker + 1) / workers;
+            for (std::size_t source = begin; source < end; ++source) {
+                const std::size_t offset = source * dimension_;
+                bool changed = false;
                 for (std::size_t component = 0; component < dimension_; ++component) {
-                    next_pending_[destination_offset + component] +=
-                        state_[offset + component] * edge.weight;
+                    const Scalar input = pending_[offset + component] +
+                        context_[offset + component] * context_gains_[source];
+                    state_scratch_[offset + component] =
+                        activations_[source](input);
+                    changed = changed || input != 0.0F;
+                }
+                if (!changed) continue;
+                ++local_active[worker];
+                const Scalar scale = temperature;
+                if (roles_[source] == NodeRole::CONTEXT_CONTROLLER) {
+                    for (std::size_t component = 0; component < dimension_; ++component) {
+                        local_context[worker][offset + component] =
+                            state_scratch_[offset + component] * scale;
+                    }
+                }
+                for (const Edge& edge : outgoing_[source]) {
+                    const std::size_t destination =
+                        static_cast<std::size_t>(edge.destination) * dimension_;
+                    for (std::size_t component = 0; component < dimension_; ++component) {
+                        local_waves[worker][destination + component] +=
+                            state_scratch_[offset + component] * edge.weight * scale;
+                    }
                 }
             }
+        };
+
+        for (std::size_t worker = 1; worker < workers; ++worker) {
+            threads.emplace_back(run, worker);
         }
+        run(0);
+        for (auto& thread : threads) thread.join();
+
+        std::size_t active = 0;
+        for (std::size_t worker = 0; worker < workers; ++worker) {
+            active += local_active[worker];
+            for (std::size_t i = 0; i < state_.size(); ++i) {
+                next_pending_[i] += local_waves[worker][i];
+                next_context_[i] += local_context[worker][i];
+            }
+        }
+        state_.swap(state_scratch_);
         pending_.swap(next_pending_);
+        context_.swap(next_context_);
+        temperature_ = temperature;
         ++tick_;
         return active;
     }
+
+    [[nodiscard]] Scalar temperature() const noexcept { return temperature_; }
 
     [[nodiscard]] const Scalar* value_data(std::size_t neuron) const {
         check_node(neuron);
@@ -134,44 +203,63 @@ public:
         return Vector(begin, begin + dimension_);
     }
 
+    [[nodiscard]] Vector context(std::size_t neuron) const {
+        check_node(neuron);
+        const auto* begin = context_.data() + neuron * dimension_;
+        return Vector(begin, begin + dimension_);
+    }
+
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
 
     void reset() noexcept {
         std::fill(state_.begin(), state_.end(), 0.0F);
+        std::fill(state_scratch_.begin(), state_scratch_.end(), 0.0F);
         std::fill(pending_.begin(), pending_.end(), 0.0F);
         std::fill(next_pending_.begin(), next_pending_.end(), 0.0F);
+        std::fill(context_.begin(), context_.end(), 0.0F);
+        std::fill(next_context_.begin(), next_context_.end(), 0.0F);
+        temperature_ = 0.0F;
         tick_ = 0;
     }
 
 private:
+    static std::size_t normalise_worker_count(std::size_t requested,
+                                               std::size_t nodes) noexcept {
+        const std::size_t available = std::max(1U, std::thread::hardware_concurrency());
+        return std::max<std::size_t>(1, std::min(nodes, requested == 0 ? available : requested));
+    }
+
     void check_node(std::size_t node) const {
         if (node >= neuron_count()) throw std::out_of_range("neuron index");
     }
 
     void add_to(std::vector<Scalar>& target, std::size_t neuron,
-                const Vector& wave, Scalar scale) const {
+                const Vector& wave) const {
         const std::size_t offset = neuron * dimension_;
         for (std::size_t component = 0; component < dimension_; ++component) {
-            target[offset + component] += wave[component] * scale;
+            target[offset + component] += wave[component];
         }
     }
 
-    void add_scaled(std::vector<Scalar>& target, std::size_t destination,
-                    const std::vector<Scalar>& source, std::size_t source_offset,
-                    Scalar scale) const {
-        const std::size_t destination_offset = destination * dimension_;
-        for (std::size_t component = 0; component < dimension_; ++component) {
-            target[destination_offset + component] +=
-                source[source_offset + component] * scale;
-        }
+    static Scalar signal_sum(const std::vector<Scalar>& signals) noexcept {
+        Scalar result = 0.0F;
+        for (Scalar signal : signals) result += signal;
+        return result;
     }
 
     std::size_t dimension_;
-    Activation activation_;
+    std::vector<Activation> activations_;
+    std::vector<NodeRole> roles_;
+    std::vector<Scalar> context_gains_;
     std::vector<Scalar> state_;
+    std::vector<Scalar> state_scratch_ = std::vector<Scalar>(state_.size(), 0.0F);
     std::vector<Scalar> pending_;
     std::vector<Scalar> next_pending_;
+    std::vector<Scalar> context_;
+    std::vector<Scalar> next_context_;
     std::vector<std::vector<Edge>> outgoing_;
+    std::size_t worker_count_;
+    Scalar temperature_ = 0.0F;
     std::uint64_t tick_ = 0;
 };
 

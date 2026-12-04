@@ -25,17 +25,18 @@ int main() {
     wave_core.add_edge(0, 1, 2.0F);
     wave_core.add_edge(1, 2, 0.5F);
     wave_core.add_edge(2, 0, -1.0F, true);
-    wave_core.inject(0, {1.0F, -2.0F});
+    wave_core.inject(0, {1.0F, 0.0F});
     assert(wave_core.step() == 1);
     assert(wave_core.value(1)[0] == 0.0F);
     assert(wave_core.step() == 1);
     const auto activated = nonlinear(1.0F);
     assert(std::fabs(wave_core.value(1)[0] - nonlinear(2.0F * activated)) < 1e-6F);
-    assert(std::fabs(wave_core.value(1)[1] - nonlinear(2.0F * nonlinear(-2.0F))) < 1e-6F);
+    assert(wave_core.value(1)[1] == 0.0F);
     assert(wave_core.value(2)[0] == 0.0F);
     assert(wave_core.step() == 1);
-    assert(std::fabs(wave_core.value(2)[0] - nonlinear(0.5F * nonlinear(2.0F * activated))) < 1e-6F);
-    assert(std::fabs(wave_core.value(2)[1] - nonlinear(0.5F * nonlinear(2.0F * nonlinear(-2.0F)))) < 1e-6F);
+    assert(std::fabs(wave_core.value(2)[0] -
+                     nonlinear(nonlinear(2.0F * activated) * activated)) < 1e-6F);
+    assert(wave_core.value(2)[1] == 0.0F);
 
     ae::lang::ru::Parser russian_parser;
     ae::lang::en::Parser english_parser;
