@@ -150,6 +150,7 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
     // topology remains the shared source for the flow and verified path.
     WaveNeuralCore wave(DEFAULT_SUBGRAPH_NODES, 1, WaveNeuralCore::Activation::tanh(), 1);
     wave.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
+    wave.set_node_role(sink_node_, WaveNeuralCore::NodeRole::CONTEXT_READER);
     for (const auto& edge : thought_graph_.all_edges) {
         if (edge.u == edge.v) continue;
         const auto from = static_cast<std::size_t>(std::min(edge.u, edge.v));
@@ -159,6 +160,18 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
     wave.inject(0, {signals.intent[0]});
     for (int tick = 0; tick < 3; ++tick) (void)wave.step();
     signals.wave_temperature = wave.temperature();
+    if (wave_context_control_) {
+        const auto command = wave.context_command();
+        if (command.confidence > 0.0F && command.requested_root <
+            static_cast<std::size_t>(DEFAULT_SUBGRAPH_NODES)) {
+            thought_graph_.reroot(static_cast<int>(command.requested_root));
+        }
+        if (command.spawn_strength > 0.75F && command.spawn_parent != sink_node_) {
+            const int child = static_cast<int>(command.spawn_parent);
+            thought_graph_.append_context_edge(
+                child, sink_node_, 1, static_cast<std::uint8_t>(28));
+        }
+    }
     const auto morpheme_analysis = trie_.compile_morpheme_analysis(query, signals.intent);
     signals.morpheme_mask = morpheme_analysis.mask;
     signals.matched_morphemes = morpheme_analysis.matched_morphemes;

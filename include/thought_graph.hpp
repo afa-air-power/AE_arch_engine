@@ -152,6 +152,13 @@ struct ThoughtGraphTopology {
         return {up[u][0], res};
     }
 
+    void append_context_edge(int parent, int child, int weight, std::uint8_t tag) {
+        if (parent < 0 || child < 0 || parent >= n || child >= n || parent == child) return;
+        all_edges.push_back({parent, child, weight,
+                             static_cast<int>(all_edges.size()), tag});
+        init_from_subgraph(n, all_edges);
+    }
+
     // ADR-0005: docs/adr/0005-thought-graph-mst-lca.md
     // Смена корня без пересборки рёбер: полный пересчёт BINUP от new_root.
     void reroot(int new_root) noexcept {

@@ -65,6 +65,14 @@ public:
         Scalar previous_signal = 0.0F;
     };
 
+    struct ContextCommand {
+        std::size_t requested_root = 0;
+        std::size_t spawn_parent = 0;
+        Scalar spawn_strength = 0.0F;
+        Scalar graph_shift = 0.0F;
+        Scalar confidence = 0.0F;
+    };
+
     WaveNeuralCore(std::size_t neuron_count, std::size_t vector_dimension,
                    Activation default_activation = Activation::tanh(),
                    std::size_t worker_count = 0)
@@ -164,16 +172,8 @@ public:
                 for (std::size_t component = 0; component < dimension_; ++component) {
                     const Scalar input = pending_[offset + component] +
                         context_[offset + component] * context_gains_[source];
-                    auto& activation = activations_[source];
-                    const Scalar oscillation = std::abs(input);
-                    const Scalar transfer = std::clamp(
-                        1.0F - oscillation / parameters_.oscillation_epsilon,
-                        -1.0F, 1.0F) * parameters_.coefficient_learning_rate;
-                    if (input != 0.0F) {
-                        activation.coefficients[0] -= transfer;
-                        activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
-                    }
-                    state_scratch_[offset + component] = activation(input);
+                    state_scratch_[offset + component] =
+                        activations_[source](input) * parameters_.damping;
                     changed = changed || input != 0.0F;
                 }
                 if (!changed) continue;
@@ -222,12 +222,21 @@ public:
         state_.swap(state_scratch_);
         pending_.swap(next_pending_);
         context_.swap(next_context_);
+        adapt_feedback_and_activation(temperature);
         temperature_ = temperature;
         ++tick_;
         return active;
     }
 
     [[nodiscard]] Scalar temperature() const noexcept { return temperature_; }
+
+    [[nodiscard]] ContextCommand context_command() const noexcept {
+        return command_;
+    }
+
+    void clear_context_command() noexcept {
+        command_ = ContextCommand{};
+    }
 
     [[nodiscard]] const Scalar* value_data(std::size_t neuron) const {
         check_node(neuron);
@@ -284,6 +293,33 @@ private:
         return result;
     }
 
+    void adapt_feedback_and_activation(Scalar temperature) noexcept {
+        const Scalar magnitude = std::abs(temperature);
+        const Scalar transfer = std::clamp(
+            1.0F - magnitude / parameters_.oscillation_epsilon,
+            -1.0F, 1.0F) * parameters_.coefficient_learning_rate;
+        for (auto& activation : activations_) {
+            activation.coefficients[0] -= transfer;
+            activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
+        }
+        Scalar controller = 0.0F;
+        Scalar reader = 0.0F;
+        std::size_t controller_node = 0;
+        for (std::size_t node = 0; node < neuron_count(); ++node) {
+            const Scalar signal = std::abs(state_[node * dimension_]);
+            if (roles_[node] == NodeRole::CONTEXT_CONTROLLER && signal > controller) {
+                controller = signal;
+                controller_node = node;
+            }
+            if (roles_[node] == NodeRole::CONTEXT_READER) reader += signal;
+        }
+        command_.requested_root = controller_node;
+        command_.spawn_parent = controller_node;
+        command_.spawn_strength = std::clamp(controller, 0.0F, 1.0F);
+        command_.graph_shift = std::clamp(controller - reader, -1.0F, 1.0F);
+        command_.confidence = std::clamp(controller + reader, 0.0F, 1.0F);
+    }
+
     std::size_t dimension_;
     GlobalParameters parameters_{};
     std::vector<Activation> activations_;
@@ -298,6 +334,7 @@ private:
     std::vector<std::vector<Edge>> outgoing_;
     std::size_t worker_count_;
     Scalar temperature_ = 0.0F;
+    ContextCommand command_{};
     std::uint64_t tick_ = 0;
 };
 

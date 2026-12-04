@@ -80,6 +80,10 @@ public:
     // ADR-0005: docs/adr/0005-thought-graph-mst-lca.md
     void reroot_thought_graph(int new_root) noexcept;
 
+    void enable_wave_context_control(bool enabled) noexcept {
+        wave_context_control_ = enabled;
+    }
+
     // ADR-0012: docs/adr/0012-trainable-graph-contour.md
     // Признаки, снятые с алгоритмов ядра (см. algorithm_features.hpp).
     [[nodiscard]] AlgorithmFeatureVector extract_features(std::string_view query,
@@ -122,6 +126,7 @@ private:
     MegaRAGCentroidGraph rag_;
     ThoughtGraphTopology thought_graph_;
     DinitzGraphDecoder decoder_;
+    bool wave_context_control_ = true;
     int sink_node_ = DEFAULT_SUBGRAPH_NODES - 1;
 };
 
