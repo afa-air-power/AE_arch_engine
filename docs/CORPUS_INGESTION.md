@@ -62,6 +62,21 @@ Weak labels в `samples.jsonl` создаются только для докум
 В samples нет целей `root`, `route` или `spawn_strength`: их нельзя честно
 вывести из библиографической темы.
 
+## Подготовка признаков
+
+```bash
+python3 tools/prepare_science_training.py data/science/all.jsonl data/science/prepared
+```
+
+Результат — разреженные признаки `samples.jsonl` и `metadata.json` с хэшем
+входа, словарём, статистикой лицензий и дубликатов. Словарь строится только
+по train. Текстовые признаки требуют `--text-rights-verified` после проверки
+прав на конкретные тексты. Метки held-out необходимо получить и проверить
+отдельно. Текущий формат ещё не является входом `WaveTrainer`: пока отсутствуют
+адаптер в волну, маска выходов и обучающий readout.
+
+См. [готовность обучения](WAVE_TRAINING_READINESS.md).
+
 ## Утечки и ограничения
 
 Citation edges могут передавать информацию между train/validation/test. Для
