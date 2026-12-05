@@ -73,7 +73,95 @@ static void all_activations() {
     }
 }
 
+static void multidimensional() {
+    using A = WaveNeuralCore::Activation;
+    for (double limit : {4.0, 0.15}) for (auto activation : {A::identity(), A::relu(), A::sigmoid(), A::bounded(), A::soft_sign(), A::tanh()}) {
+        WaveNeuralCore core(3, 2, activation, 1);
+        auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0;
+        p.temperature_gain = 0.8F; p.temperature_limit = static_cast<float>(limit); p.damping = 0.9F;
+        core.set_parameters(p);
+        activation.coefficients = {0.12F, 0.8F, -0.1F, 0.07F, 0.03F, -0.02F};
+        for (std::size_t i = 0; i < 3; ++i) core.set_activation(i, activation);
+        core.add_edge(0, 1, 0.6F); core.add_edge(1, 2, -0.4F); core.add_edge(2, 0, 0.3F);
+        WaveTrainer m(core);
+        assert(m.vector_dimension() == 2);
+        std::vector<WaveTrainer::Vector> input = {{0.4, 0, -0.2, 0.3, 0, 0}, {0.1, 0.2, -0.1, 0.4, 0.2, -0.1},
+                                                   {-0.1, 0.3, 0.2, -0.2, 0.1, 0.4}, {0.2, -0.1, 0.1, 0.3, -0.2, 0.2}};
+        WaveTrainer::Vector target = {0.3, -0.2, 0.5, 0.1, -0.1, 0.4};
+        auto result = m.forward(input, target);
+        for (std::size_t t = 0; t < input.size(); ++t) {
+            for (std::size_t i = 0; i < 3; ++i)
+                core.inject(i, {static_cast<float>(input[t][2*i]), static_cast<float>(input[t][2*i+1])});
+            (void)core.step();
+            assert(std::abs(core.temperature() - result.ticks[t].temperature) < 1e-6);
+            for (std::size_t i = 0; i < 3; ++i) for (std::size_t c = 0; c < 2; ++c)
+                assert(std::abs(core.value(i)[c] - result.ticks[t].state[2*i+c]) < 1e-6);
+        }
+        auto g = m.backward(input, target);
+        auto check = [&](double& v, double expected) {
+            double old = v, h = 1e-6; v = old + h; double a = m.forward(input, target).loss;
+            v = old - h; double b = m.forward(input, target).loss; v = old;
+            assert(std::abs((a - b) / (2*h) - expected) < 2e-7);
+        };
+        for (std::size_t i = 0; i < m.edges.size(); ++i) check(m.edges[i].weight, g.weights[i]);
+        for (std::size_t i = 0; i < 3; ++i) for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
+        double before = m.forward(input, target).loss;
+        for (int i = 0; i < 20; ++i) m.sgd(input, target, 0.02, 0.3);
+        assert(m.forward(input, target).loss < before);
+    }
+    bool rejected = false; try { WaveTrainer bad(2, 0); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+    WaveTrainer m(2, 3);
+    rejected = false; try { (void)m.forward({{1, 2}}, {0, 0, 0, 0, 0, 0}); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+}
+
+static void apply_roundtrip() {
+    WaveNeuralCore core(2, 2, WaveNeuralCore::Activation::tanh(), 1);
+    auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0; core.set_parameters(p);
+    core.add_edge(0, 1, 0.4F, true); core.add_edge(0, 0, -0.2F); core.add_edge(1, 0, 0.3F);
+    WaveTrainer m(core);
+    std::vector<WaveTrainer::Vector> input = {{0.2, 0.1, -0.3, 0.4}, {0.1, -0.2, 0.2, 0.3}};
+    WaveTrainer::Vector target = {0.4, -0.1, 0.2, 0.3};
+    m.sgd(input, target, 0.1, 1.0);
+    m.apply_to(core);
+    WaveTrainer imported(core);
+    for (std::size_t i = 0; i < m.edges.size(); ++i) {
+        assert(imported.edges[i].weight == static_cast<float>(m.edges[i].weight));
+        assert(imported.edges[i].feedback == m.edges[i].feedback);
+    }
+    auto expected = m.forward(input, target);
+    for (std::size_t t = 0; t < input.size(); ++t) {
+        for (std::size_t i = 0; i < 2; ++i) core.inject(i, {static_cast<float>(input[t][2*i]), static_cast<float>(input[t][2*i+1])});
+        (void)core.step();
+        for (std::size_t i = 0; i < 2; ++i) for (std::size_t c = 0; c < 2; ++c)
+            assert(std::abs(core.value(i)[c] - expected.ticks[t].state[2*i+c]) < 1e-6);
+    }
+    auto before = core.snapshot_parameters();
+    auto reject = [&] {
+        bool failed = false; try { m.apply_to(core); } catch (const std::invalid_argument&) { failed = true; }
+        assert(failed);
+        auto after = core.snapshot_parameters();
+        for (std::size_t i = 0; i < 2; ++i) {
+            assert(after.activations[i].coefficients == before.activations[i].coefficients);
+            assert(after.activations[i].kind == before.activations[i].kind);
+            for (std::size_t j = 0; j < before.outgoing[i].size(); ++j) {
+                assert(after.outgoing[i][j].weight == before.outgoing[i][j].weight);
+                assert(after.outgoing[i][j].feedback == before.outgoing[i][j].feedback);
+            }
+        }
+    };
+    m.coefficients[0][0] += 1; m.edges.back().weight = 1e100; reject();
+    m.edges.back().weight = 0.3; std::swap(m.edges[0], m.edges[1]); reject(); std::swap(m.edges[0], m.edges[1]);
+    m.edges[0].feedback = false; reject(); m.edges[0].feedback = true;
+    core.set_node_role(1, WaveNeuralCore::NodeRole::CONTEXT_READER); reject(); core.set_node_role(1, WaveNeuralCore::NodeRole::STANDARD);
+    p.damping = 0.5F; core.set_parameters(p); reject();
+    p.damping = 1; p.feedback_learning_rate = 0.01F; core.set_parameters(p); reject();
+    WaveNeuralCore wrong(2, 3); bool failed = false;
+    try { m.apply_to(wrong); } catch (const std::invalid_argument&) { failed = true; } assert(failed);
+}
+
 int main() {
-    core_comparison(); all_activations();
+    core_comparison(); all_activations(); multidimensional(); apply_roundtrip();
     std::cout << "wave trainer tests passed\n";
 }

@@ -109,6 +109,18 @@ public:
         bool remove_after_step = false;
     };
 
+    struct EdgeParameter {
+        std::uint32_t destination = 0;
+        Scalar weight = 0.0F;
+        bool feedback = false;
+    };
+
+    struct ParameterSnapshot {
+        std::size_t vector_dimension = 0;
+        std::vector<Activation> activations;
+        std::vector<std::vector<EdgeParameter>> outgoing;
+    };
+
     struct ContextCommand {
         std::size_t requested_root = 0;
         std::size_t spawn_parent = 0;
@@ -186,6 +198,70 @@ public:
     [[nodiscard]] const std::vector<Edge>& outgoing_edges(std::size_t neuron) const {
         check_node(neuron);
         return outgoing_[neuron];
+    }
+
+    [[nodiscard]] ParameterSnapshot snapshot_parameters() const {
+        ParameterSnapshot snapshot;
+        snapshot.vector_dimension = dimension_;
+        snapshot.activations = activations_;
+        snapshot.outgoing.resize(outgoing_.size());
+        for (std::size_t source = 0; source < outgoing_.size(); ++source) {
+            snapshot.outgoing[source].reserve(outgoing_[source].size());
+            for (const Edge& edge : outgoing_[source]) {
+                snapshot.outgoing[source].push_back(
+                    EdgeParameter{edge.destination, edge.weight, edge.feedback});
+            }
+        }
+        return snapshot;
+    }
+
+    // Validates a complete parameter snapshot without changing this core.
+    void validate_parameters(const ParameterSnapshot& snapshot) const {
+        if (snapshot.vector_dimension != dimension_ ||
+            snapshot.activations.size() != neuron_count() ||
+            snapshot.outgoing.size() != neuron_count()) {
+            throw std::invalid_argument("parameter topology or dimension mismatch");
+        }
+        for (const Activation& activation : snapshot.activations) {
+            if (static_cast<unsigned>(activation.kind) >
+                static_cast<unsigned>(Activation::Kind::SOFT_SIGN)) {
+                throw std::invalid_argument("invalid activation kind");
+            }
+            for (Scalar coefficient : activation.coefficients) {
+                if (!std::isfinite(coefficient))
+                    throw std::invalid_argument("non-finite activation coefficient");
+            }
+        }
+        for (const auto& source_edges : snapshot.outgoing) {
+            for (const EdgeParameter& edge : source_edges) {
+                if (edge.destination >= neuron_count() || !std::isfinite(edge.weight))
+                    throw std::invalid_argument("invalid edge parameter");
+            }
+        }
+        for (std::size_t source = 0; source < neuron_count(); ++source) {
+            if (snapshot.outgoing[source].size() != outgoing_[source].size())
+                throw std::invalid_argument("edge topology mismatch");
+            for (std::size_t i = 0; i < outgoing_[source].size(); ++i) {
+                const Edge& current = outgoing_[source][i];
+                const EdgeParameter& imported = snapshot.outgoing[source][i];
+                if (current.destination != imported.destination ||
+                    current.feedback != imported.feedback) {
+                    throw std::invalid_argument("edge topology mismatch");
+                }
+            }
+        }
+    }
+
+    // Applies a complete snapshot atomically. Feedback labels and runtime edge
+    // state are deliberately retained from the destination core.
+    void apply_parameters(const ParameterSnapshot& snapshot) {
+        validate_parameters(snapshot);
+        for (std::size_t node = 0; node < neuron_count(); ++node)
+            activations_[node] = snapshot.activations[node];
+        for (std::size_t source = 0; source < neuron_count(); ++source) {
+            for (std::size_t i = 0; i < outgoing_[source].size(); ++i)
+                outgoing_[source][i].weight = snapshot.outgoing[source][i].weight;
+        }
     }
 
     void inject(std::size_t neuron, const Vector& wave) {

@@ -15,6 +15,9 @@ def main():
         model.train_step(inputs, target, 0.05, 0.3)
     after = model.loss(inputs, target)
     assert after < before * 0.1, (before, after)
+    vector_model = ae.WaveTrainer(2, 3)
+    assert vector_model.vector_dimension == 3
+    assert len(vector_model.predict([[0.2] * 6])) == 6
     print(f"native loss: {before:.6f} -> {after:.6f}")
 
 

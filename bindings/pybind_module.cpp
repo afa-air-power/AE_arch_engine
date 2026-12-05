@@ -27,7 +27,8 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readwrite("weight", &WaveTrainer::Edge::weight);
 
     py::class_<WaveTrainer>(m, "WaveTrainer")
-        .def(py::init<std::size_t>(), py::arg("nodes"))
+        .def(py::init<std::size_t, std::size_t>(), py::arg("nodes"), py::arg("vector_dimension") = 1)
+        .def_property_readonly("vector_dimension", &WaveTrainer::vector_dimension)
         .def_readwrite("edges", &WaveTrainer::edges)
         .def_readwrite("coefficients", &WaveTrainer::coefficients)
         .def_readwrite("activation_kinds", &WaveTrainer::activation_kinds)
@@ -39,7 +40,7 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
             return trainer.forward(inputs, target).loss;
         }, py::arg("inputs"), py::arg("target"), py::call_guard<py::gil_scoped_release>())
         .def("predict", [](const WaveTrainer& trainer, const std::vector<WaveTrainer::Vector>& inputs) {
-            return trainer.forward(inputs, WaveTrainer::Vector(trainer.coefficients.size(), 0.0)).ticks.back().state;
+            return trainer.forward(inputs, WaveTrainer::Vector(trainer.coefficients.size() * trainer.vector_dimension(), 0.0)).ticks.back().state;
         }, py::arg("inputs"), py::call_guard<py::gil_scoped_release>())
         .def("train_step", &WaveTrainer::sgd, py::arg("inputs"), py::arg("target"),
              py::arg("learning_rate"), py::arg("max_norm") = 1.0,
