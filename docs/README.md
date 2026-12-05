@@ -13,6 +13,7 @@ AE_Arch_Engine/
 ├── pyproject.toml                  # Метаданные Python-пакета обвязки
 ├── README.md                       # Краткий указатель на документацию
 ├── docs/                           # Документация
+│   ├── CORPUS_INGESTION.md          # Научные метаданные, weak labels и citation graph
 │   ├── README.md                   # Документация по сборке и API
 │   ├── TRAINING.md                 # Обучаемый контур и предметные метрики
 │   ├── LABELING.md                 # Правила и цикл ручной разметки корпуса
