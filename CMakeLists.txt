@@ -78,6 +78,10 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_CppCoreTests COMMAND ae_tests)
 
+    add_executable(ae_hierarchical_wave_tests tests/test_hierarchical_wave_graph.cpp)
+    target_link_libraries(ae_hierarchical_wave_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_HierarchicalWaveTests COMMAND ae_hierarchical_wave_tests)
+
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(
