@@ -28,6 +28,14 @@ int main() {
     assert(near(soft_sign(-2.0F), -2.0F / 3.0F));
     assert(soft_sign(inf) == 1.0F && soft_sign(-inf) == -1.0F);
 
+    for (auto function : {identity, relu, sigmoid, bounded, soft_sign, Activation::tanh()}) {
+        const float base = function(0.7F);
+        function.coefficients = {0.25F, 0.5F, -0.3F, 0.2F, -0.1F, 0.05F};
+        const float expected = 0.25F + 0.5F * base - 0.3F * std::pow(base, 2) +
+            0.2F * std::pow(base, 3) - 0.1F * std::pow(base, 4) + 0.05F * std::pow(base, 5);
+        assert(near(function(0.7F), expected));
+    }
+
     Activation legacy{};
     legacy.coefficients = {0.25F, 1.0F, -0.5F, 0.0F, 0.0F, 0.1F};
     const auto polynomial = Activation::tanh_polynomial(legacy.coefficients);
@@ -59,7 +67,7 @@ int main() {
     core.set_parameters(params);
     const auto before = core.activation(3).coefficients;
     (void)core.step();
-    assert(core.activation(0).coefficients == identity.coefficients);
+    assert(core.activation(0).coefficients != identity.coefficients);
     assert(core.activation(3).coefficients != before);
     core.reset();
     assert(core.activation(1).kind == Activation::Kind::RELU);
