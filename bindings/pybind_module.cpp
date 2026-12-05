@@ -19,12 +19,18 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .value("BOUNDED", WaveTrainer::ActivationKind::BOUNDED)
         .value("SOFT_SIGN", WaveTrainer::ActivationKind::SOFT_SIGN);
 
+    py::enum_<WaveTrainer::NodeRole>(m, "WaveNodeRole")
+        .value("STANDARD", WaveTrainer::NodeRole::STANDARD)
+        .value("CONTEXT_CONTROLLER", WaveTrainer::NodeRole::CONTEXT_CONTROLLER)
+        .value("CONTEXT_READER", WaveTrainer::NodeRole::CONTEXT_READER);
+
     py::class_<WaveTrainer::Edge>(m, "WaveTrainingEdge")
-        .def(py::init<std::size_t, std::size_t, double>(),
-             py::arg("source"), py::arg("destination"), py::arg("weight"))
+        .def(py::init<std::size_t, std::size_t, double, bool>(),
+             py::arg("source"), py::arg("destination"), py::arg("weight"), py::arg("feedback") = false)
         .def_readwrite("source", &WaveTrainer::Edge::source)
         .def_readwrite("destination", &WaveTrainer::Edge::destination)
-        .def_readwrite("weight", &WaveTrainer::Edge::weight);
+        .def_readwrite("weight", &WaveTrainer::Edge::weight)
+        .def_readwrite("feedback", &WaveTrainer::Edge::feedback);
 
     py::class_<WaveTrainer>(m, "WaveTrainer")
         .def(py::init<std::size_t, std::size_t>(), py::arg("nodes"), py::arg("vector_dimension") = 1)
@@ -32,6 +38,9 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readwrite("edges", &WaveTrainer::edges)
         .def_readwrite("coefficients", &WaveTrainer::coefficients)
         .def_readwrite("activation_kinds", &WaveTrainer::activation_kinds)
+        .def_readwrite("roles", &WaveTrainer::roles)
+        .def_readwrite("context_gains", &WaveTrainer::context_gains)
+        .def_readwrite("context_gain", &WaveTrainer::context_gain)
         .def_readwrite("temperature_gain", &WaveTrainer::temperature_gain)
         .def_readwrite("temperature_limit", &WaveTrainer::temperature_limit)
         .def_readwrite("damping", &WaveTrainer::damping)

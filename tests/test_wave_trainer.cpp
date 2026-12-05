@@ -48,8 +48,8 @@ static void core_comparison() {
             assert(std::abs(core.value(i)[0] - result.ticks[t].state[i]) < 1e-6);
     }
     core.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
-    bool rejected = false; try { WaveTrainer bad(core); } catch (const std::invalid_argument&) { rejected = true; }
-    assert(rejected);
+    WaveTrainer with_controller(core);
+    assert(with_controller.roles[0] == WaveTrainer::NodeRole::CONTEXT_CONTROLLER);
 }
 
 static void all_activations() {
@@ -161,7 +161,73 @@ static void apply_roundtrip() {
     try { m.apply_to(wrong); } catch (const std::invalid_argument&) { failed = true; } assert(failed);
 }
 
+static void context_training() {
+    using R = WaveTrainer::NodeRole;
+    WaveTrainer m(5, 2);
+    m.roles = {R::CONTEXT_CONTROLLER, R::CONTEXT_CONTROLLER, R::CONTEXT_READER, R::CONTEXT_READER, R::STANDARD};
+    m.context_gain = 0.7;
+    m.context_gains = {0.3, -0.1, 1.3, -0.6, 2.0};
+    m.temperature_gain = 0.8; m.damping = 0.9;
+    m.edges = {{0, 2, 0.4}, {2, 1, -0.3}, {3, 4, 0.2}, {4, 0, 0.15}};
+    for (auto& c : m.coefficients) c = {0.1, 0.8, -0.1, 0.03, 0.01, -0.02};
+    std::vector<WaveTrainer::Vector> input = {
+        {0.4, -0.2, 0.3, 0.1, 0, 0, 0.2, -0.1, 0.1, 0.2},
+        {0.1, 0.2, -0.1, 0.1, 0.2, -0.1, 0.1, 0.3, -0.1, 0.2},
+        {-0.1, 0.3, 0.2, -0.2, 0.1, 0.4, -0.2, 0.1, 0.3, 0.1},
+        {0.2, -0.1, 0.1, 0.3, -0.2, 0.2, 0.3, -0.1, 0.2, -0.3}};
+    WaveTrainer::Vector target(10, 0.2);
+    auto run = m.forward(input, target);
+    for (std::size_t t = 1; t < input.size(); ++t) {
+        for (std::size_t c = 0; c < 2; ++c) {
+            double expected = (run.ticks[t-1].state[c] + run.ticks[t-1].state[2+c]) * run.ticks[t-1].temperature;
+            assert(std::abs(run.ticks[t].context[c] - expected) < 1e-12);
+            for (std::size_t node = 0; node < 5; ++node) {
+                auto i = node * 2 + c;
+                double add = (node == 2 || node == 3) ? expected * m.context_gains[node] * m.context_gain : 0;
+                assert(std::abs(run.ticks[t].effective_input[i] - run.ticks[t].input[i] - add) < 1e-12);
+            }
+        }
+    }
+    for (double limit : {4.0, 0.1}) {
+        m.temperature_limit = limit;
+        auto g = m.backward(input, target);
+        auto check = [&](double& v, double expected) {
+            double old = v, h = 1e-6; v = old + h; double a = m.forward(input, target).loss;
+            v = old - h; double b = m.forward(input, target).loss; v = old;
+            assert(std::abs((a-b)/(2*h) - expected) < 2e-7);
+        };
+        for (std::size_t i = 0; i < m.edges.size(); ++i) check(m.edges[i].weight, g.weights[i]);
+        for (std::size_t i = 0; i < 5; ++i) {
+            check(m.context_gains[i], g.context_gains[i]);
+            for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
+        }
+        check(m.context_gain, g.context_gain);
+    }
+    WaveNeuralCore core(5, 2, WaveNeuralCore::Activation::tanh(), 1);
+    auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0;
+    p.temperature_gain = static_cast<float>(m.temperature_gain); p.temperature_limit = static_cast<float>(m.temperature_limit);
+    p.damping = static_cast<float>(m.damping); p.context_gain = static_cast<float>(m.context_gain); core.set_parameters(p);
+    for (std::size_t i = 0; i < 5; ++i) core.set_node_role(i, m.roles[i], static_cast<float>(m.context_gains[i]));
+    for (const auto& e : m.edges) core.add_edge(e.source, e.destination, static_cast<float>(e.weight));
+    WaveTrainer imported(core);
+    assert(std::abs(imported.context_gains[2] - m.context_gains[2]) < 1e-6);
+    m.apply_to(core);
+    WaveTrainer roundtrip(core, m.context_gains);
+    assert(roundtrip.roles == m.roles);
+    assert(roundtrip.context_gain == static_cast<float>(m.context_gain));
+    auto expected = roundtrip.forward(input, target);
+    for (std::size_t t = 0; t < input.size(); ++t) {
+        for (std::size_t i = 0; i < 5; ++i)
+            core.inject(i, {static_cast<float>(input[t][2*i]), static_cast<float>(input[t][2*i+1])});
+        (void)core.step();
+        assert(std::abs(core.temperature() - expected.ticks[t].temperature) < 1e-6);
+        for (std::size_t i = 0; i < 5; ++i)
+            for (std::size_t c = 0; c < 2; ++c)
+                assert(std::abs(core.value(i)[c] - expected.ticks[t].state[2*i+c]) < 1e-6);
+    }
+}
+
 int main() {
-    core_comparison(); all_activations(); multidimensional(); apply_roundtrip();
+    core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training();
     std::cout << "wave trainer tests passed\n";
 }

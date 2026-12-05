@@ -186,6 +186,11 @@ public:
         return roles_[neuron];
     }
 
+    [[nodiscard]] Scalar node_context_gain(std::size_t neuron) const {
+        check_node(neuron);
+        return context_gains_[neuron];
+    }
+
     // Sparse graph: only explicitly added links consume edge storage/work.
     void add_edge(std::size_t source, std::size_t destination, Scalar weight,
                   bool feedback = false) {
@@ -299,7 +304,9 @@ public:
                 bool changed = false;
                 for (std::size_t component = 0; component < dimension_; ++component) {
                     const Scalar input = pending_[offset + component] +
-                        context_[offset + component] * context_gains_[source];
+                        (roles_[source] == NodeRole::CONTEXT_READER
+                             ? context_[component] * context_gains_[source] * parameters_.context_gain
+                             : 0.0F);
                     state_scratch_[offset + component] =
                         activations_[source](input) * parameters_.damping;
                     changed = changed || input != 0.0F;
@@ -309,7 +316,7 @@ public:
                 const Scalar scale = temperature;
                 if (roles_[source] == NodeRole::CONTEXT_CONTROLLER) {
                     for (std::size_t component = 0; component < dimension_; ++component) {
-                        local_context[worker][offset + component] =
+                        local_context[worker][component] +=
                             state_scratch_[offset + component] * scale;
                     }
                 }
@@ -385,7 +392,8 @@ public:
 
     [[nodiscard]] Vector context(std::size_t neuron) const {
         check_node(neuron);
-        const auto* begin = context_.data() + neuron * dimension_;
+        if (roles_[neuron] != NodeRole::CONTEXT_READER) return Vector(dimension_, 0.0F);
+        const auto* begin = context_.data();
         return Vector(begin, begin + dimension_);
     }
 
@@ -415,6 +423,7 @@ public:
         std::fill(oscillation_history_sums_.begin(), oscillation_history_sums_.end(), 0.0F);
         history_position_ = 0;
         temperature_ = 0.0F;
+        command_ = ContextCommand{};
         tick_ = 0;
     }
 
