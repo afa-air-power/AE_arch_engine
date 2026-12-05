@@ -14,6 +14,7 @@ def test_context_training_is_deterministic_and_context_matters(tmp_path):
     second = run_experiment(seed=17, epochs=35, checkpoint=tmp_path / "two.json")
     assert first["split_ids"] == second["split_ids"]
     assert first["metrics"] == second["metrics"]
+    assert first["independently_trained_no_context_checkpoint"] == second["independently_trained_no_context_checkpoint"]
     for split in ("train", "val", "test"):
         assert first["metrics"]["trained"][split]["mse"] < first["metrics"]["baseline"][split]["mse"]
         assert first["metrics"]["trained"][split]["mse"] < first["metrics"]["ablation_no_context"][split]["mse"]
@@ -37,6 +38,28 @@ def test_checkpoint_records_vector_context_metadata_and_no_mutation(tmp_path):
     assert saved["config"]["sequence_length"] == TICKS
     assert saved["config"]["split_method"] == "seeded_shuffle_then_slice"
     assert saved["checkpoint"]["context_gain"] == 1.0
+
+
+def test_independent_no_context_matches_training_from_initialization(tmp_path):
+    seed, epochs = 19, 3
+    result = run_experiment(seed=seed, epochs=epochs, checkpoint=tmp_path / "model.json")
+    samples, ids = _dataset(ae, seed)
+    model = _model(ae)
+    model.context_gain = 0.0
+    initial = _parameters(model)
+    for _ in range(epochs):
+        for i in ids["train"]:
+            sample = samples[i]
+            model.train_step(sample["inputs"], sample["target"], 0.04, 0.5)
+            model.context_gain = 0.0
+    assert result["split_ids"] == ids
+    assert result["independently_trained_no_context_checkpoint"] == _parameters(model)
+    assert _parameters(model) != initial
+    assert model.context_gain == 0.0
+    for split in ("train", "val", "test"):
+        assert result["metrics"]["independently_trained_no_context"][split] == _metric(model, samples, ids[split])
+    assert result["independently_trained_no_context_checkpoint"] != _parameters(
+        _without_context(ae, _model(ae, teacher=True)))
 
 
 def test_context_ablation_does_not_mutate_model_or_data():

@@ -3,7 +3,7 @@
 
 A teacher produces final states from multi-tick inputs; only the training split
 is used for SGD. The ablation evaluates the same trained weights with the
-context channel disabled, rather than training a second model.
+context channel disabled; a separate model is also trained without context.
 """
 from __future__ import annotations
 
@@ -96,12 +96,16 @@ def run_experiment(*, seed=2025, epochs=120, checkpoint="wave_context_checkpoint
     samples, split_ids = _dataset(ae, seed)
     teacher = _model(ae, teacher=True)
     model = _model(ae)
+    no_context = _model(ae)
+    no_context.context_gain = 0.0
     baseline = _metrics(model, samples, split_ids)
     teacher_ablation = _metrics(_without_context(ae, teacher), samples, split_ids)
     for _ in range(epochs):
         for i in split_ids["train"]:
             sample = samples[i]
             model.train_step(sample["inputs"], sample["target"], 0.04, 0.5)
+            no_context.train_step(sample["inputs"], sample["target"], 0.04, 0.5)
+            no_context.context_gain = 0.0
     trained = _metrics(model, samples, split_ids)
     ablation = _metrics(_without_context(ae, model), samples, split_ids)
     result = {"experiment": "synthetic_wave_context", "synthetic": True,
@@ -110,8 +114,10 @@ def run_experiment(*, seed=2025, epochs=120, checkpoint="wave_context_checkpoint
                          "split_method": "seeded_shuffle_then_slice", "teacher": _parameters(teacher)},
               "split_ids": split_ids,
               "metrics": {"baseline": baseline, "trained": trained, "ablation_no_context": ablation,
-                          "teacher_ablation_no_context": teacher_ablation},
-              "checkpoint": _parameters(model)}
+                          "teacher_ablation_no_context": teacher_ablation,
+                          "independently_trained_no_context": _metrics(no_context, samples, split_ids)},
+              "checkpoint": _parameters(model),
+              "independently_trained_no_context_checkpoint": _parameters(no_context)}
     path = Path(checkpoint)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
@@ -129,7 +135,8 @@ def main():
         metrics = result["metrics"]
         print(f"{split}: baseline={metrics['baseline'][split]['mse']:.8f} "
               f"trained={metrics['trained'][split]['mse']:.8f} "
-              f"no_context={metrics['ablation_no_context'][split]['mse']:.8f}")
+              f"ablated={metrics['ablation_no_context'][split]['mse']:.8f} "
+              f"trained_no_context={metrics['independently_trained_no_context'][split]['mse']:.8f}")
     print(f"checkpoint: {args.checkpoint}")
 
 

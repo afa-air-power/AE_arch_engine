@@ -5,6 +5,7 @@ import ae_mind_pybind as ae
 
 def main():
     model = ae.WaveTrainer(2)
+    assert model.context_gain == 1.0
     model.edges = [ae.WaveTrainingEdge(0, 1, 0.6)]
     inputs = [[0.5, 0.1], [0.2, 0.15], [0.1, 0.2]]
     target = [0.2, 0.6]
