@@ -67,8 +67,7 @@ int main() {
     core.set_parameters(params);
     const auto before = core.activation(3).coefficients;
     (void)core.step();
-    assert(core.activation(0).coefficients != identity.coefficients);
-    assert(core.activation(3).coefficients != before);
+    assert(core.activation(3).coefficients == before);
     core.reset();
     assert(core.activation(1).kind == Activation::Kind::RELU);
 }

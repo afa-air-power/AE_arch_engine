@@ -52,7 +52,7 @@ public:
         : core_(checked_count(neuron_count, vector_dimension), vector_dimension, WaveNeuralCore::Activation::tanh(), worker_count),
           node_groups_(neuron_count, 0), node_clusters_(neuron_count, 0),
           node_positions_(neuron_count), roles_(neuron_count, Role::STANDARD),
-          outgoing_count_(neuron_count, 0), max_outgoing_(max_outgoing_per_node) {
+          max_outgoing_(max_outgoing_per_node) {
         if (max_outgoing_per_node == 0) throw std::invalid_argument("max outgoing must be non-zero");
         groups_.push_back(Group{0, 0, 0, {}, {0}});
         clusters_.push_back(Cluster{0, 0, {}});
@@ -128,10 +128,9 @@ public:
         check_node(source); check_node(destination);
         if (!std::isfinite(weight) || std::abs(weight) > 1.0F)
             throw std::invalid_argument("connection weight must be finite and within [-1,1]");
-        if (outgoing_count_[source] >= max_outgoing_)
+        if (core_.outgoing_edges(source).size() >= max_outgoing_)
             throw std::invalid_argument("per-node connection limit exceeded");
         core_.add_edge(source, destination, weight, feedback);
-        ++outgoing_count_[source];
     }
 
     void set_parameters(WaveNeuralCore::GlobalParameters parameters) { core_.set_parameters(parameters); }
@@ -189,7 +188,6 @@ private:
     std::vector<ClusterId> node_clusters_;
     std::vector<std::size_t> node_positions_;
     std::vector<Role> roles_;
-    std::vector<std::size_t> outgoing_count_;
     std::size_t max_outgoing_;
 };
 

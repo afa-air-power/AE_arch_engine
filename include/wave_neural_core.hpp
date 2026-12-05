@@ -19,6 +19,9 @@ public:
     using Scalar = float;
     using Vector = std::vector<Scalar>;
     static constexpr std::size_t MAX_POLYNOMIAL_DEGREE = 5;
+    // The history belongs to each individual neuron (not to a hierarchical
+    // cluster) and contains one amplitude-of-change sample per tick.
+    static constexpr std::size_t OSCILLATION_HISTORY_LENGTH = 127;
 
     enum class NodeRole : std::uint8_t {
         STANDARD,
@@ -33,6 +36,8 @@ public:
         Scalar feedback_learning_rate = 0.00001F;
         Scalar coefficient_learning_rate = 0.00001F;
         Scalar oscillation_epsilon = 0.001F;
+        // Mean per-neuron change at which the transfer changes direction.
+        Scalar oscillation_threshold = 0.001F;
         Scalar damping = 1.0F;
     };
 
@@ -101,6 +106,7 @@ public:
         Scalar weight = 0.0F;
         bool feedback = false;
         Scalar previous_signal = 0.0F;
+        bool remove_after_step = false;
     };
 
     struct ContextCommand {
@@ -123,6 +129,9 @@ public:
           next_pending_(state_.size(), 0.0F),
           context_(state_.size(), 0.0F),
           next_context_(state_.size(), 0.0F),
+          previous_state_(state_.size(), 0.0F),
+          oscillation_history_(neuron_count),
+          oscillation_history_sums_(neuron_count, 0.0F),
           outgoing_(neuron_count),
           worker_count_(normalise_worker_count(worker_count, neuron_count)) {
         if (neuron_count == 0 || vector_dimension == 0) {
@@ -240,7 +249,10 @@ public:
                                 -parameters_.temperature_limit,
                                 parameters_.temperature_limit);
                             const Scalar correction = parameters_.feedback_learning_rate * delta;
+                            const Scalar previous_weight = edge.weight;
                             edge.weight = std::clamp(edge.weight + correction, -1.0F, 1.0F);
+                            if (previous_weight != 0.0F && edge.weight == 0.0F)
+                                edge.remove_after_step = true;
                             edge.previous_signal = scale;
                         }
                     }
@@ -253,6 +265,9 @@ public:
         }
         run(0);
         for (auto& thread : threads) thread.join();
+        for (auto& edges : outgoing_) {
+            std::erase_if(edges, [](const Edge& edge) { return edge.remove_after_step; });
+        }
 
         std::size_t active = 0;
         for (std::size_t worker = 0; worker < workers; ++worker) {
@@ -300,6 +315,18 @@ public:
 
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
 
+    // Mean absolute change over the fixed 127-tick history for one neuron.
+    // This is per-neuron state, not a hierarchical-cluster measurement.
+    [[nodiscard]] Scalar oscillation_amplitude(std::size_t neuron) const {
+        check_node(neuron);
+        return oscillation_history_sums_[neuron] /
+            static_cast<Scalar>(OSCILLATION_HISTORY_LENGTH);
+    }
+
+    void set_oscillation_threshold(Scalar threshold) noexcept {
+        parameters_.oscillation_threshold = std::max(threshold, 0.0F);
+    }
+
     void reset() noexcept {
         std::fill(state_.begin(), state_.end(), 0.0F);
         std::fill(state_scratch_.begin(), state_scratch_.end(), 0.0F);
@@ -307,6 +334,10 @@ public:
         std::fill(next_pending_.begin(), next_pending_.end(), 0.0F);
         std::fill(context_.begin(), context_.end(), 0.0F);
         std::fill(next_context_.begin(), next_context_.end(), 0.0F);
+        std::fill(previous_state_.begin(), previous_state_.end(), 0.0F);
+        for (auto& history : oscillation_history_) history.fill(0.0F);
+        std::fill(oscillation_history_sums_.begin(), oscillation_history_sums_.end(), 0.0F);
+        history_position_ = 0;
         temperature_ = 0.0F;
         tick_ = 0;
     }
@@ -336,12 +367,26 @@ private:
         return result;
     }
 
-    void adapt_feedback_and_activation(Scalar temperature) noexcept {
-        const Scalar magnitude = std::abs(temperature);
-        const Scalar transfer = std::clamp(
-            1.0F - magnitude / parameters_.oscillation_epsilon,
-            -1.0F, 1.0F) * parameters_.coefficient_learning_rate;
-        for (auto& activation : activations_) {
+    void adapt_feedback_and_activation(Scalar) noexcept {
+        for (std::size_t node = 0; node < neuron_count(); ++node) {
+            Scalar change = 0.0F;
+            const std::size_t offset = node * dimension_;
+            for (std::size_t component = 0; component < dimension_; ++component) {
+                const std::size_t i = offset + component;
+                change += std::abs(state_[i] - previous_state_[i]);
+                previous_state_[i] = state_[i];
+            }
+            change /= static_cast<Scalar>(dimension_);
+            auto& history = oscillation_history_[node];
+            oscillation_history_sums_[node] += change - history[history_position_];
+            history[history_position_] = change;
+            const Scalar amplitude = oscillation_amplitude(node);
+            if (tick_ + 1 < OSCILLATION_HISTORY_LENGTH || amplitude <= 0.0F) continue;
+            const Scalar threshold = std::max(parameters_.oscillation_threshold, 0.0F);
+            const Scalar transfer = (threshold > 0.0F ?
+                std::clamp(1.0F - amplitude / threshold, -1.0F, 1.0F) : -1.0F) *
+                parameters_.coefficient_learning_rate;
+            auto& activation = activations_[node];
             activation.coefficients[0] -= transfer;
             activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
             const Scalar micro_transfer = transfer * 0.1F;
@@ -350,6 +395,7 @@ private:
             activation.coefficients[3] -= micro_transfer;
             activation.coefficients[4] += micro_transfer;
         }
+        history_position_ = (history_position_ + 1) % OSCILLATION_HISTORY_LENGTH;
         Scalar controller = 0.0F;
         Scalar reader = 0.0F;
         std::size_t controller_node = 0;
@@ -379,6 +425,10 @@ private:
     std::vector<Scalar> next_pending_;
     std::vector<Scalar> context_;
     std::vector<Scalar> next_context_;
+    std::vector<Scalar> previous_state_;
+    std::vector<std::array<Scalar, OSCILLATION_HISTORY_LENGTH>> oscillation_history_;
+    std::vector<Scalar> oscillation_history_sums_;
+    std::size_t history_position_ = 0;
     std::vector<std::vector<Edge>> outgoing_;
     std::size_t worker_count_;
     Scalar temperature_ = 0.0F;

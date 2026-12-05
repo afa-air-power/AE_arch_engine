@@ -94,6 +94,10 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_correction_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveCorrectionTests COMMAND ae_wave_correction_tests)
 
+    add_executable(ae_wave_oscillation_tests tests/test_wave_oscillation.cpp)
+    target_link_libraries(ae_wave_oscillation_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveOscillationTests COMMAND ae_wave_oscillation_tests)
+
     add_executable(ae_wave_shortcut_tests tests/test_wave_shortcuts.cpp)
     target_link_libraries(ae_wave_shortcut_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveShortcutTests COMMAND ae_wave_shortcut_tests)
@@ -106,6 +110,10 @@ if(AE_BUILD_TESTS)
         )
     endif()
     if(Python3_Interpreter_FOUND)
+        add_test(
+            NAME AE_WaveTrainingTests
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wave_training.py
+        )
         add_test(
             NAME AE_CorpusContractTests
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_corpus.py

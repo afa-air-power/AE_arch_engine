@@ -6,32 +6,33 @@
 
 using Core = ae::mind::WaveNeuralCore;
 
-static bool near(float a, float b) { return std::abs(a - b) < 1e-6F; }
-
-static void check_correction(float input, float expected_transfer) {
-    Core core(2, 1, Core::Activation::tanh_polynomial({0.2F, 0.3F, 0.4F, 0.5F, 0.6F, 0.7F}), 1);
+static void check(float input, float threshold, float expected) {
+    Core core(2, 1, Core::Activation::identity(), 1);
     Core::GlobalParameters params;
     params.coefficient_learning_rate = 0.1F;
-    params.oscillation_epsilon = 1.0F;
+    params.oscillation_threshold = threshold;
     core.set_parameters(params);
     const auto before = core.activation(0).coefficients;
-    core.inject(0, {input});
-    (void)core.step();
-    for (std::size_t node = 0; node < core.neuron_count(); ++node) {
-        const auto& after = core.activation(node).coefficients;
-        assert(near(after[0] - before[0], -expected_transfer));
-        assert(near(after[5] - before[5], expected_transfer));
-        assert(near(after[1] - before[1], -expected_transfer * 0.1F));
-        assert(near(after[2] - before[2], expected_transfer * 0.1F));
-        assert(near(after[3] - before[3], -expected_transfer * 0.1F));
-        assert(near(after[4] - before[4], expected_transfer * 0.1F));
-        assert(near(std::accumulate(before.begin(), before.end(), 0.0F),
-                    std::accumulate(after.begin(), after.end(), 0.0F)));
+    for (std::size_t tick = 0; tick < Core::OSCILLATION_HISTORY_LENGTH; ++tick) {
+        core.inject(0, {tick % 2 == 0 ? input : -input});
+        (void)core.step();
+        if (tick + 1 < Core::OSCILLATION_HISTORY_LENGTH)
+            assert(core.activation(0).coefficients == before);
     }
+    const auto after = core.activation(0).coefficients;
+    assert(core.activation(1).coefficients == before);
+    assert(std::abs(after[0] - before[0] + expected) < 1e-6F);
+    assert(std::abs(after[5] - before[5] - expected) < 1e-6F);
+    assert(std::abs(std::accumulate(before.begin(), before.end(), 0.0F) -
+                    std::accumulate(after.begin(), after.end(), 0.0F)) < 1e-6F);
 }
 
 int main() {
-    check_correction(0.0F, 0.1F);
-    check_correction(1.0F, 0.0F);
-    check_correction(2.0F, -0.1F);
+    constexpr float factor = 253.0F / 127.0F;
+    check(0.0F, 1.0F, 0.0F);
+    check(0.25F / factor, 1.0F, 0.075F);
+    check(1.0F / factor, 1.0F, 0.0F);
+    check(1.5F / factor, 1.0F, -0.05F);
+    check(3.0F / factor, 1.0F, -0.1F);
+    check(0.25F, 0.0F, -0.1F);
 }
