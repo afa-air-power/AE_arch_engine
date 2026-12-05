@@ -16,12 +16,16 @@
 #include "thought_graph.hpp"
 #include "time_ray_ast.hpp"
 #include "wave_neural_core.hpp"
+#include "wave_trainer.hpp"
 
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
+#include <optional>
 
 namespace ae::mind {
 
@@ -84,6 +88,13 @@ public:
         wave_context_control_ = enabled;
     }
 
+    // Applies a validated trained parameter set to each request-local wave copy.
+    // Request state is never persisted between inferences.
+    [[nodiscard]] WaveTrainer make_wave_trainer() const;
+    void apply_wave_trainer(const WaveTrainer& trainer);
+    void clear_wave_trainer() noexcept;
+    [[nodiscard]] bool has_wave_trainer() const noexcept;
+
     // ADR-0012: docs/adr/0012-trainable-graph-contour.md
     // Признаки, снятые с алгоритмов ядра (см. algorithm_features.hpp).
     [[nodiscard]] AlgorithmFeatureVector extract_features(std::string_view query,
@@ -126,6 +137,8 @@ private:
     MegaRAGCentroidGraph rag_;
     ThoughtGraphTopology thought_graph_;
     DinitzGraphDecoder decoder_;
+    std::optional<WaveTrainer> wave_trainer_;
+    mutable std::mutex wave_trainer_mutex_;
     bool wave_context_control_ = true;
     int sink_node_ = DEFAULT_SUBGRAPH_NODES - 1;
 };

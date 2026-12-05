@@ -140,6 +140,7 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("centroid_hops", &InferenceResult::centroid_hops)
         .def_readonly("max_flow", &InferenceResult::max_flow)
         .def_readonly("path_bottleneck", &InferenceResult::path_bottleneck)
+        .def_readonly("wave_temperature", &InferenceResult::wave_temperature)
         .def_readonly("optimal_path", &InferenceResult::optimal_path)
         .def_readonly("time_ray", &InferenceResult::time_ray)
         .def_readonly("ast", &InferenceResult::ast)
@@ -312,6 +313,10 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
     py::class_<AEEnginePipeline>(m, "AEEnginePipeline")
         .def(py::init<int, int>(), py::arg("rag_nodes") = 100000, py::arg("rag_avg_degree") = 6)
         .def("reroot_thought_graph", &AEEnginePipeline::reroot_thought_graph, py::arg("new_root"))
+        .def("make_wave_trainer", &AEEnginePipeline::make_wave_trainer)
+        .def("apply_wave_trainer", &AEEnginePipeline::apply_wave_trainer, py::arg("trainer"))
+        .def("clear_wave_trainer", &AEEnginePipeline::clear_wave_trainer)
+        .def("has_wave_trainer", &AEEnginePipeline::has_wave_trainer)
         .def("extract_features", &AEEnginePipeline::extract_features,
              py::arg("query"), py::arg("target_hint") = -1)
         .def("infer", &AEEnginePipeline::infer,

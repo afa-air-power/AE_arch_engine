@@ -129,6 +129,57 @@ void AEEnginePipeline::reroot_thought_graph(int new_root) noexcept {
     thought_graph_.reroot(new_root);
 }
 
+WaveTrainer AEEnginePipeline::make_wave_trainer() const {
+    WaveNeuralCore wave(DEFAULT_SUBGRAPH_NODES, 1, WaveNeuralCore::Activation::tanh(), 1);
+    auto parameters = wave.parameters();
+    parameters.feedback_learning_rate = 0.0F;
+    parameters.coefficient_learning_rate = 0.0F;
+    wave.set_parameters(parameters);
+    wave.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
+    wave.set_node_role(sink_node_, WaveNeuralCore::NodeRole::CONTEXT_READER);
+    for (const auto& edge : thought_graph_.all_edges) {
+        if (edge.u == edge.v) continue;
+        wave.add_edge(static_cast<std::size_t>(std::min(edge.u, edge.v)),
+                      static_cast<std::size_t>(std::max(edge.u, edge.v)),
+                      static_cast<float>(edge.weight) / 1000.0F);
+    }
+    return WaveTrainer(wave);
+}
+
+void AEEnginePipeline::apply_wave_trainer(const WaveTrainer& trainer) {
+    WaveTrainer candidate = trainer;
+    WaveNeuralCore runtime(DEFAULT_SUBGRAPH_NODES, 1, WaveNeuralCore::Activation::tanh(), 1);
+    for (const auto& edge : thought_graph_.all_edges) {
+        if (edge.u == edge.v) continue;
+        runtime.add_edge(static_cast<std::size_t>(std::min(edge.u, edge.v)),
+                         static_cast<std::size_t>(std::max(edge.u, edge.v)),
+                         static_cast<float>(edge.weight) / 1000.0F);
+    }
+    runtime.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
+    runtime.set_node_role(sink_node_, WaveNeuralCore::NodeRole::CONTEXT_READER);
+    auto parameters = runtime.parameters();
+    parameters.feedback_learning_rate = 0.0F;
+    parameters.coefficient_learning_rate = 0.0F;
+    parameters.temperature_gain = static_cast<float>(candidate.temperature_gain);
+    parameters.temperature_limit = static_cast<float>(candidate.temperature_limit);
+    parameters.damping = static_cast<float>(candidate.damping);
+    parameters.context_gain = static_cast<float>(candidate.context_gain);
+    runtime.set_parameters(parameters);
+    candidate.apply_to(runtime);
+    std::lock_guard lock(wave_trainer_mutex_);
+    wave_trainer_ = std::move(candidate);
+}
+
+void AEEnginePipeline::clear_wave_trainer() noexcept {
+    std::lock_guard lock(wave_trainer_mutex_);
+    wave_trainer_.reset();
+}
+
+bool AEEnginePipeline::has_wave_trainer() const noexcept {
+    std::lock_guard lock(wave_trainer_mutex_);
+    return wave_trainer_.has_value();
+}
+
 // ADR-0010: docs/adr/0010-unified-pipeline.md
 // ADR-0001/0002/0003/0004/0005: последовательность сигналов ядра.
 CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
@@ -156,6 +207,20 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
         const auto from = static_cast<std::size_t>(std::min(edge.u, edge.v));
         const auto to = static_cast<std::size_t>(std::max(edge.u, edge.v));
         wave.add_edge(from, to, static_cast<float>(edge.weight) / 1000.0F);
+    }
+    {
+        std::lock_guard lock(wave_trainer_mutex_);
+        if (wave_trainer_) {
+            auto parameters = wave.parameters();
+            parameters.feedback_learning_rate = 0.0F;
+            parameters.coefficient_learning_rate = 0.0F;
+            parameters.temperature_gain = static_cast<float>(wave_trainer_->temperature_gain);
+            parameters.temperature_limit = static_cast<float>(wave_trainer_->temperature_limit);
+            parameters.damping = static_cast<float>(wave_trainer_->damping);
+            parameters.context_gain = static_cast<float>(wave_trainer_->context_gain);
+            wave.set_parameters(parameters);
+            wave_trainer_->apply_to(wave);
+        }
     }
     wave.inject(0, {signals.intent[0]});
     for (int tick = 0; tick < 3; ++tick) (void)wave.step();

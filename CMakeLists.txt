@@ -164,6 +164,12 @@ if(AE_BUILD_TESTS)
         )
         if(AE_BUILD_PYBIND11)
             add_test(
+                NAME AE_WaveRuntimeIntegrationTests
+                COMMAND ${CMAKE_COMMAND} -E env
+                    "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>:${CMAKE_CURRENT_SOURCE_DIR}"
+                    ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wave_runtime_integration.py
+            )
+            add_test(
                 NAME AE_WaveTrainerBindingsTests
                 COMMAND ${CMAKE_COMMAND} -E env
                     "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>"
