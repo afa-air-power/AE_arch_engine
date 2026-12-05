@@ -54,7 +54,7 @@ find_id() {
     mapfile -t t < <(targets)
     ( cd "$ROOT" && grep -rnE --binary-files=without-match \
         "${GREP_INCLUDES[@]}" \
-        "(ADR-${id}\\b|docs/adr/${id}-)" "${t[@]}" ) || rc=$?
+        " (ADR-${id}\\b|docs/adr/${id}-)" "${t[@]}" ) || rc=$?
     # grep: 0 — найдено, 1 — не найдено; >=128 — SIGPIPE при `| head`.
     if (( rc > 1 && rc < 128 )); then
         echo "find.sh: ошибка grep для ADR-${id}" >&2
@@ -68,7 +68,7 @@ code_ids() {
     mapfile -t t < <(targets)
     ( cd "$ROOT" && grep -rhoE --binary-files=without-match \
         "${GREP_INCLUDES[@]}" \
-        "(ADR-[0-9]{4}|docs/adr/[0-9]{4}-)" "${t[@]}" ) \
+        " (ADR-[0-9]{4}|docs/adr/[0-9]{4}-)" "${t[@]}" ) \
         | grep -oE '[0-9]{4}' | sort -u
 }
 

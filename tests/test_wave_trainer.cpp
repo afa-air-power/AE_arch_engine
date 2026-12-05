@@ -227,7 +227,43 @@ static void context_training() {
     }
 }
 
+static void masked_training() {
+    using R = WaveTrainer::NodeRole;
+    WaveTrainer m(3, 2);
+    m.roles = {R::CONTEXT_CONTROLLER, R::CONTEXT_READER, R::STANDARD};
+    m.edges = {{0, 1, 0.4}, {1, 2, -0.3}, {2, 0, 0.2}};
+    std::vector<WaveTrainer::Vector> input = {{0.4, -0.2, 0.3, 0.1, 0.2, -0.1},
+                                               {0.1, 0.2, -0.1, 0.3, 0.2, 0.1},
+                                               {0.2, -0.1, 0.1, 0.2, -0.2, 0.3}};
+    WaveTrainer::Vector target = {0.3, -0.2, 0.5, 0.1, -0.1, 0.4};
+    WaveTrainer::Vector mask = {0, 0, 1, 0, 0, 1};
+    auto g = m.backward_masked(input, target, mask);
+    auto check = [&](double& v, double expected) {
+        double old = v, h = 1e-6; v = old + h; double a = m.forward_masked(input, target, mask).loss;
+        v = old - h; double b = m.forward_masked(input, target, mask).loss; v = old;
+        assert(std::abs((a - b) / (2 * h) - expected) < 2e-7);
+    };
+    for (std::size_t i = 0; i < m.edges.size(); ++i) check(m.edges[i].weight, g.weights[i]);
+    for (std::size_t i = 0; i < 3; ++i) {
+        check(m.context_gains[i], g.context_gains[i]);
+        for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
+    }
+    check(m.context_gain, g.context_gain);
+    assert(m.forward_masked(input, target, {1, 1, 1, 1, 1, 1}).loss == m.forward(input, target).loss);
+    assert(m.forward_masked(input, target, {0, 0, 0, 0, 0, 0}).loss == 0);
+    auto before_parameters = m.coefficients;
+    assert(m.sgd_masked(input, target, {0, 0, 0, 0, 0, 0}, 0.1, 1) == 0);
+    assert(m.coefficients == before_parameters);
+    for (auto bad : {WaveTrainer::Vector{1}, WaveTrainer::Vector{0, 0, 0, 0, 0, 0.5}}) {
+        bool rejected = false; try { (void)m.forward_masked(input, target, bad); } catch (const std::invalid_argument&) { rejected = true; }
+        assert(rejected);
+    }
+    double before = m.forward_masked(input, target, mask).loss;
+    for (int i = 0; i < 100; ++i) m.sgd_masked(input, target, mask, 0.05, 0.3);
+    assert(m.forward_masked(input, target, mask).loss < before * 0.1);
+}
+
 int main() {
-    core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training();
+    core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training(); masked_training();
     std::cout << "wave trainer tests passed\n";
 }

@@ -96,7 +96,13 @@ public:
     }
 
     Result forward(const std::vector<Vector>& injections, const Vector& target) const {
+        return forward_masked(injections, target, Vector(coefficients.size() * dimension_, 1.0));
+    }
+
+    // Mask entries are binary and use the same node-major layout as the target.
+    Result forward_masked(const std::vector<Vector>& injections, const Vector& target, const Vector& mask) const {
         validate();
+        validate_mask(mask);
         const auto n = coefficients.size() * dimension_;
         if (injections.empty() || target.size() != n) throw std::invalid_argument("invalid sequence or target");
         for (double v : target) finite(v);
@@ -136,13 +142,19 @@ public:
             result.ticks.push_back(std::move(tick));
         }
         for (std::size_t i = 0; i < n; ++i) {
-            double d = result.ticks.back().state[i] - target[i]; result.loss += 0.5 * d * d;
+            if (mask[i] != 0.0) {
+                double d = result.ticks.back().state[i] - target[i]; result.loss += 0.5 * d * d;
+            }
         }
         return result;
     }
 
     Gradients backward(const std::vector<Vector>& injections, const Vector& target) const {
-        auto run = forward(injections, target);
+        return backward_masked(injections, target, Vector(coefficients.size() * dimension_, 1.0));
+    }
+
+    Gradients backward_masked(const std::vector<Vector>& injections, const Vector& target, const Vector& mask) const {
+        auto run = forward_masked(injections, target, mask);
         const auto n = coefficients.size() * dimension_;
         Gradients g{std::vector<double>(edges.size(), 0.0), std::vector<std::array<double, 6>>(coefficients.size()), std::vector<double>(coefficients.size(), 0.0)};
         Vector pending_gradient(n, 0.0), context_gradient(dimension_, 0.0);
@@ -150,7 +162,7 @@ public:
             const auto& tick = run.ticks[t];
             Vector state_gradient(n, 0.0), input_gradient(n, 0.0);
             if (t + 1 == run.ticks.size())
-                for (std::size_t i = 0; i < n; ++i) state_gradient[i] = tick.state[i] - target[i];
+                for (std::size_t i = 0; i < n; ++i) if (mask[i] != 0.0) state_gradient[i] = tick.state[i] - target[i];
             double temperature_gradient = 0;
             for (std::size_t j = 0; j < edges.size(); ++j) {
                 const auto& e = edges[j];
@@ -205,10 +217,14 @@ public:
 
     // Global L2 norm clipping; returns the loss before the update.
     double sgd(const std::vector<Vector>& injections, const Vector& target, double rate, double max_norm) {
+        return sgd_masked(injections, target, Vector(coefficients.size() * dimension_, 1.0), rate, max_norm);
+    }
+
+    double sgd_masked(const std::vector<Vector>& injections, const Vector& target, const Vector& mask, double rate, double max_norm) {
         finite(rate); finite(max_norm);
         if (rate < 0 || max_norm <= 0) throw std::invalid_argument("invalid SGD parameters");
-        auto loss = forward(injections, target).loss;
-        auto g = backward(injections, target);
+        auto loss = forward_masked(injections, target, mask).loss;
+        auto g = backward_masked(injections, target, mask);
         double norm = 0;
         for (double v : g.weights) norm = std::hypot(norm, v);
         for (const auto& c : g.coefficients) for (double v : c) norm = std::hypot(norm, v);
@@ -223,6 +239,10 @@ public:
     }
 private:
     std::size_t dimension_;
+    void validate_mask(const Vector& mask) const {
+        if (mask.size() != coefficients.size() * dimension_) throw std::invalid_argument("invalid mask size");
+        for (double v : mask) if (v != 0.0 && v != 1.0) throw std::invalid_argument("mask must be binary");
+    }
     // At ReLU and clamp corners choose the zero branch derivative.
     static std::pair<double, double> base(ActivationKind kind, double x) {
         switch (kind) {

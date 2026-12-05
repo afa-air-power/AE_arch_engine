@@ -48,6 +48,12 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
                         const WaveTrainer::Vector& target) {
             return trainer.forward(inputs, target).loss;
         }, py::arg("inputs"), py::arg("target"), py::call_guard<py::gil_scoped_release>())
+        .def("loss_masked", [](const WaveTrainer& trainer, const std::vector<WaveTrainer::Vector>& inputs,
+                               const WaveTrainer::Vector& target, const WaveTrainer::Vector& mask) {
+            return trainer.forward_masked(inputs, target, mask).loss;
+        }, py::arg("inputs"), py::arg("target"), py::arg("mask"), py::call_guard<py::gil_scoped_release>())
+        .def("train_masked", &WaveTrainer::sgd_masked, py::arg("inputs"), py::arg("target"), py::arg("mask"),
+             py::arg("learning_rate"), py::arg("max_norm") = 1.0, py::call_guard<py::gil_scoped_release>())
         .def("predict", [](const WaveTrainer& trainer, const std::vector<WaveTrainer::Vector>& inputs) {
             return trainer.forward(inputs, WaveTrainer::Vector(trainer.coefficients.size() * trainer.vector_dimension(), 0.0)).ticks.back().state;
         }, py::arg("inputs"), py::call_guard<py::gil_scoped_release>())

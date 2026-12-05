@@ -134,6 +134,22 @@ if(AE_BUILD_TESTS)
             NAME AE_GraphTrainingContractTests
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_graph_training.py
         )
+        add_test(
+            NAME AE_AgentCompositionTests
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_agent_composition.py
+        )
+        add_test(
+            NAME AE_EvaluationHarnessTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_evaluation_harness.py
+        )
+        add_test(
+            NAME AE_WaveWrapperContractTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wave_wrapper.py
+        )
         if(AE_BUILD_PYBIND11)
             add_test(
                 NAME AE_WaveTrainerBindingsTests

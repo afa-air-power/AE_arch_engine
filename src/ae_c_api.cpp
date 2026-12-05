@@ -107,7 +107,8 @@ const char* ae_engine_get_last_nl(const AEEngineHandle* handle) {
     return handle->last_nl.c_str();
 }
 
-// ADR-0008: docs/adr/0008-natural-language-round-trip.md
+// ADR-0008:
+// ././docs/adr/0008-natural-language-round-trip.md
 const char* ae_engine_get_last_nl_feedback(const AEEngineHandle* handle) {
     if (!handle) return "";
     return handle->last_nl_feedback.c_str();

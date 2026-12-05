@@ -14,7 +14,10 @@ authors = [
 
 [tool.setuptools.packages.find]
 where = ["bindings", "."]
-include = ["ae_engine*", "slm_bridge*", "training*", "tools*", "benchmarks*"]
+include = ["bindings*", "ae_engine*", "slm_bridge*", "ae_composition*", "training*", "tools*", "benchmarks*"]
+
+[tool.setuptools]
+py-modules = ["ae_engine", "slm_bridge", "ae_composition"]
 
 [project.scripts]
 ae-train-graph = "training.ae_graph_train:main"
@@ -23,3 +26,5 @@ ae-make-demo-dataset = "tools.make_demo_dataset:main"
 ae-make-text-corpus = "tools.make_text_cluster_corpus:main"
 ae-build-features = "training.ae_features:main"
 ae-bench = "benchmarks.run_all:main"
+ae-evaluate = "training.evaluate_agents:main"
+ae-train-wave = "training.wave_wrapper:main"
