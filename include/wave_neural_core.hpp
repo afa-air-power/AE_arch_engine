@@ -174,6 +174,11 @@ public:
             Edge{static_cast<std::uint32_t>(destination), weight, feedback});
     }
 
+    [[nodiscard]] const std::vector<Edge>& outgoing_edges(std::size_t neuron) const {
+        check_node(neuron);
+        return outgoing_[neuron];
+    }
+
     void inject(std::size_t neuron, const Vector& wave) {
         check_node(neuron);
         if (wave.size() != dimension_) {
@@ -339,6 +344,11 @@ private:
         for (auto& activation : activations_) {
             activation.coefficients[0] -= transfer;
             activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
+            const Scalar micro_transfer = transfer * 0.1F;
+            activation.coefficients[1] -= micro_transfer;
+            activation.coefficients[2] += micro_transfer;
+            activation.coefficients[3] -= micro_transfer;
+            activation.coefficients[4] += micro_transfer;
         }
         Scalar controller = 0.0F;
         Scalar reader = 0.0F;

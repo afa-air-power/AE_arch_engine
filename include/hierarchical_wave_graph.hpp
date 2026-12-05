@@ -66,6 +66,7 @@ public:
     [[nodiscard]] const WaveNeuralCore& core() const noexcept { return core_; }
     [[nodiscard]] std::size_t neuron_count() const noexcept { return core_.neuron_count(); }
     [[nodiscard]] std::size_t vector_dimension() const noexcept { return core_.vector_dimension(); }
+    [[nodiscard]] std::size_t max_outgoing_per_node() const noexcept { return max_outgoing_; }
     [[nodiscard]] const std::vector<Group>& groups() const noexcept { return groups_; }
     [[nodiscard]] const std::vector<Cluster>& clusters() const noexcept { return clusters_; }
     [[nodiscard]] GroupId node_group(NodeId node) const { check_node(node); return node_groups_[node]; }

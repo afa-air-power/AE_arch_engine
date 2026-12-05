@@ -90,6 +90,14 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_architecture_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveArchitectureTests COMMAND ae_wave_architecture_tests)
 
+    add_executable(ae_wave_correction_tests tests/test_wave_correction.cpp)
+    target_link_libraries(ae_wave_correction_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveCorrectionTests COMMAND ae_wave_correction_tests)
+
+    add_executable(ae_wave_shortcut_tests tests/test_wave_shortcuts.cpp)
+    target_link_libraries(ae_wave_shortcut_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveShortcutTests COMMAND ae_wave_shortcut_tests)
+
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(
