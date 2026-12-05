@@ -102,6 +102,10 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_parameter_transfer_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveParameterTransferTests COMMAND ae_wave_parameter_transfer_tests)
 
+    add_executable(ae_wave_training_plasticity_tests tests/test_wave_training_plasticity.cpp)
+    target_link_libraries(ae_wave_training_plasticity_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveTrainingPlasticityTests COMMAND ae_wave_training_plasticity_tests)
+
     add_executable(ae_wave_oscillation_tests tests/test_wave_oscillation.cpp)
     target_link_libraries(ae_wave_oscillation_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveOscillationTests COMMAND ae_wave_oscillation_tests)

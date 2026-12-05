@@ -269,6 +269,23 @@ public:
         }
     }
 
+    // Rebuild topology only between sequences; resetting avoids carrying stale
+    // pending waves or plasticity history across the structural boundary.
+    void replace_topology(const std::vector<std::vector<EdgeParameter>>& topology) {
+        if (topology.size() != neuron_count()) throw std::invalid_argument("topology node count mismatch");
+        std::vector<std::vector<Edge>> replacement(neuron_count());
+        for (std::size_t source = 0; source < topology.size(); ++source) {
+            replacement[source].reserve(topology[source].size());
+            for (const auto& edge : topology[source]) {
+                if (edge.destination >= neuron_count() || !std::isfinite(edge.weight))
+                    throw std::invalid_argument("invalid topology edge");
+                replacement[source].push_back({edge.destination, edge.weight, edge.feedback});
+            }
+        }
+        outgoing_.swap(replacement);
+        reset();
+    }
+
     void inject(std::size_t neuron, const Vector& wave) {
         check_node(neuron);
         if (wave.size() != dimension_) {
