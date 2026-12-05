@@ -63,6 +63,7 @@ docs/adr/find.sh --check  # проверить, что ADR и код ссыла�
 | [0016](0016-fractal-neuron-organization.md) | Иерархическая организация нейронов | Proposed |
 | [0017](0017-heterogeneous-wave-architecture.md) | Разнородные функции и связи нейронов | Proposed |
 | [0018](0018-plasticity-and-shortcuts.md) | Микрокоррекция и короткие связи | Proposed |
+| [0019](0019-native-wave-training.md) | Экспериментальное обучение волнового графа на C++ | Proposed |
 
 ## Сквозные инварианты проекта
 

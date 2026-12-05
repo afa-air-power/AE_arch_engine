@@ -2,6 +2,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include "../include/engine_pipeline.hpp"
+#include "../include/wave_trainer.hpp"
 
 namespace py = pybind11;
 using namespace ae::mind;
@@ -9,6 +10,28 @@ namespace lang = ae::lang;
 
 PYBIND11_MODULE(ae_mind_pybind, m) {
     m.doc() = "AE Arch Engine (AE::mind_v1.1_Stable) C++23 native pybind11 bindings";
+
+    py::class_<WaveTrainer::Edge>(m, "WaveTrainingEdge")
+        .def(py::init<std::size_t, std::size_t, double>(),
+             py::arg("source"), py::arg("destination"), py::arg("weight"))
+        .def_readwrite("source", &WaveTrainer::Edge::source)
+        .def_readwrite("destination", &WaveTrainer::Edge::destination)
+        .def_readwrite("weight", &WaveTrainer::Edge::weight);
+
+    py::class_<WaveTrainer>(m, "WaveTrainer")
+        .def(py::init<std::size_t>(), py::arg("nodes"))
+        .def_readwrite("edges", &WaveTrainer::edges)
+        .def_readwrite("coefficients", &WaveTrainer::coefficients)
+        .def_readwrite("temperature_gain", &WaveTrainer::temperature_gain)
+        .def_readwrite("temperature_limit", &WaveTrainer::temperature_limit)
+        .def_readwrite("damping", &WaveTrainer::damping)
+        .def("loss", [](const WaveTrainer& trainer, const std::vector<WaveTrainer::Vector>& inputs,
+                        const WaveTrainer::Vector& target) {
+            return trainer.forward(inputs, target).loss;
+        }, py::arg("inputs"), py::arg("target"), py::call_guard<py::gil_scoped_release>())
+        .def("train_step", &WaveTrainer::sgd, py::arg("inputs"), py::arg("target"),
+             py::arg("learning_rate"), py::arg("max_norm") = 1.0,
+             py::call_guard<py::gil_scoped_release>());
 
     py::class_<TimeRayReport>(m, "TimeRayReport")
         .def_readonly("forward_cascade_score", &TimeRayReport::forward_cascade_score)

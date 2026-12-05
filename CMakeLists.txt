@@ -94,6 +94,10 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_correction_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveCorrectionTests COMMAND ae_wave_correction_tests)
 
+    add_executable(ae_wave_trainer_tests tests/test_wave_trainer.cpp)
+    target_link_libraries(ae_wave_trainer_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveTrainerTests COMMAND ae_wave_trainer_tests)
+
     add_executable(ae_wave_oscillation_tests tests/test_wave_oscillation.cpp)
     target_link_libraries(ae_wave_oscillation_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveOscillationTests COMMAND ae_wave_oscillation_tests)
@@ -123,6 +127,12 @@ if(AE_BUILD_TESTS)
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_graph_training.py
         )
         if(AE_BUILD_PYBIND11)
+            add_test(
+                NAME AE_WaveTrainerBindingsTests
+                COMMAND ${CMAKE_COMMAND} -E env
+                    "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>"
+                    ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wave_trainer_bindings.py
+            )
             add_test(
                 NAME AE_AlgorithmFeatureTests
                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_features.py
