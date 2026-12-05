@@ -136,7 +136,7 @@ def _topic_target(topics: list[str]) -> list[float]:
 
 
 def prepare(input_path: str | Path, output_dir: str | Path, *, seed: str = "wave-science-v1",
-            text_rights_verified: bool = False) -> dict[str, Any]:
+            text_rights_verified: bool = False, allow_unverified_license: bool = False) -> dict[str, Any]:
     if not text_rights_verified:
         raise ValueError("text extraction requires --text-rights-verified")
     input_path, output_dir = Path(input_path), Path(output_dir)
@@ -166,6 +166,8 @@ def prepare(input_path: str | Path, output_dir: str | Path, *, seed: str = "wave
 
     rejected = Counter(doc["license"] for doc in documents.values() if doc["license"] not in LICENSES)
     accepted = [doc for doc in documents.values() if doc["license"] in LICENSES]
+    if allow_unverified_license:
+        accepted.extend(doc for doc in documents.values() if doc["license"] not in LICENSES)
     if not accepted:
         raise ValueError("no documents have an accepted license")
     provider = _FeatureProvider()
@@ -201,7 +203,10 @@ def prepare(input_path: str | Path, output_dir: str | Path, *, seed: str = "wave
         "split_policy": {"method": "sha256 group 80/10/10", "group_key": "provenance document_group/group/work_id/family, else id",
                          "no_group_cross_split": True},
         "provenance_policy": "source, license and original provenance copied to every sample",
-        "input_documents": len(documents), "accepted_documents": len(accepted), "rejected_license_counts": dict(sorted(rejected.items())),
+        "input_documents": len(documents), "accepted_documents": len(accepted),
+        "unverified_license_override": allow_unverified_license,
+        "unverified_license_counts": dict(sorted(rejected.items())),
+        "rejected_license_counts": {} if allow_unverified_license else dict(sorted(rejected.items())),
         "duplicate_ids": duplicate_ids, "split_counts": {split: sum(row["split"] == split for row in samples) for split in SPLITS},
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -222,10 +227,12 @@ def main(argv=None) -> None:
     parser.add_argument("output_dir", type=Path)
     parser.add_argument("--seed", default="wave-science-v1")
     parser.add_argument("--text-rights-verified", action="store_true", help="assert rights to process title and abstract")
+    parser.add_argument("--allow-unverified-license", action="store_true", help="research-only override; preserves license uncertainty")
     args = parser.parse_args(argv)
     try:
         result = prepare(args.input, args.output_dir, seed=args.seed,
-                         text_rights_verified=args.text_rights_verified)
+                         text_rights_verified=args.text_rights_verified,
+                         allow_unverified_license=args.allow_unverified_license)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(result["split_counts"], sort_keys=True))
