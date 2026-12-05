@@ -75,6 +75,37 @@ python3 tools/prepare_science_training.py data/science/all.jsonl data/science/pr
 отдельно. Текущий формат ещё не является входом `WaveTrainer`: пока отсутствуют
 адаптер в волну, маска выходов и обучающий readout.
 
+## Standalone science proxy — не обучение AE runtime
+
+`prepare_wave_science.py` создаёт исследовательский proxy, **не runtime dataset**
+и не готовый train/eval benchmark. После проверки прав на конкретные title и
+abstract оператор должен явно подтвердить это:
+
+```bash
+python3 tools/prepare_wave_science.py data/science/all.jsonl data/science/wave --text-rights-verified
+```
+
+Неизвестные и неподдерживаемые лицензии записей отбрасываются; даже разрешённая
+лицензия записи сама по себе не подтверждает права на текст. Файлы назначения
+не перезаписываются. Выходные `samples.jsonl` имеют поля и ширину, принимаемые
+`WaveDataset.from_records`, но только по форме. Один 64-широкий тик с
+хэшированными признаками не соответствует AE runtime: runtime inject только
+node 0 на первом тике и использует три тика. Targets также не являются runtime
+или teacher targets. Признаки использует AE parser при его доступности, иначе
+детерминированный lexical/structure fallback; обучение статистик на held-out
+отсутствует. JSONL не принимается методом `WaveDataset.from_json` напрямую.
+
+Targets — слабые эвристические hash-bucket метки из metadata `topics`, не
+проверенная разметка. Для `val`/`test` targets и masks нулевые. Нулевая маска
+не является оценочной меткой: `WaveWrapper.fit` и `evaluate` отклоняют такие
+samples, чтобы нулевой loss не влиял на early stopping. Перед обучением и
+оценкой нужны независимые метки с ненулевыми масками; при отсутствии held-out
+samples защитная проверка не заменяет проверку наличия независимого набора.
+Разбиение по document group (первое из `provenance.document_group`, `group`,
+`work_id`, `family`; иначе `id`) использует SHA-256 и 80/10/10. Связанные
+документы с разными ID следует явно сгруппировать. `source`, `license` и
+исходный `provenance` сохраняются в каждом sample.
+
 См. [готовность обучения](WAVE_TRAINING_READINESS.md).
 
 ## Утечки и ограничения

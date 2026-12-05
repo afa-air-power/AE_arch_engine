@@ -142,6 +142,8 @@ class WaveWrapper:
         examples = dataset.split(split)
         if not examples:
             raise ValueError(f"dataset has no {split} examples")
+        if any(x.mask is not None and not any(x.mask) for x in examples):
+            raise ValueError(f"{split} contains an all-zero mask; independent targets are required")
         losses = [float(self.model.loss_masked([list(t) for t in x.inputs], list(x.target), self._mask(x, dataset.width)))
                   for x in examples]
         mean = sum(losses) / len(losses)
@@ -155,6 +157,8 @@ class WaveWrapper:
         train = dataset.split("train")
         if not train:
             raise ValueError("dataset must contain a train split")
+        if any(x.mask is not None and not any(x.mask) for x in dataset.examples):
+            raise ValueError("dataset contains an all-zero mask; independent targets are required before fit")
         if epochs < 1 or learning_rate <= 0 or max_gradient_norm <= 0 or patience < 0 or min_delta < 0:
             raise ValueError("invalid fit options")
         monitor_split = "val" if dataset.split("val") else "train"
