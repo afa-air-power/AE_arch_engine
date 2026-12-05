@@ -8,6 +8,8 @@ def main():
     model.edges = [ae.WaveTrainingEdge(0, 1, 0.6)]
     inputs = [[0.5, 0.1], [0.2, 0.15], [0.1, 0.2]]
     target = [0.2, 0.6]
+    assert len(model.predict(inputs)) == 2
+    model.activation_kinds = [ae.WaveActivationKind.IDENTITY, ae.WaveActivationKind.TANH_POLYNOMIAL]
     before = model.loss(inputs, target)
     for _ in range(100):
         model.train_step(inputs, target, 0.05, 0.3)

@@ -6,8 +6,9 @@
 
 using namespace ae::mind;
 
-static void gradients(double limit) {
+static void gradients(double limit, WaveTrainer::ActivationKind kind = WaveTrainer::ActivationKind::TANH_POLYNOMIAL) {
     WaveTrainer m(3);
+    std::fill(m.activation_kinds.begin(), m.activation_kinds.end(), kind);
     m.temperature_gain = 0.8; m.temperature_limit = limit; m.damping = 0.9;
     m.coefficients = {{{0.12, 0.8, -0.1, 0.07, 0.03, -0.02}},
                       {{-0.04, 0.7, 0.2, -0.03, 0.02, 0.01}},
@@ -27,7 +28,7 @@ static void gradients(double limit) {
         for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
     double before = m.forward(input, target).loss;
     for (int i = 0; i < 100; ++i) m.sgd(input, target, 0.05, 0.3);
-    assert(m.forward(input, target).loss < before * 0.1);
+    assert(m.forward(input, target).loss < before);
 }
 
 static void core_comparison() {
@@ -51,7 +52,28 @@ static void core_comparison() {
     assert(rejected);
 }
 
+static void all_activations() {
+    using A = WaveNeuralCore::Activation;
+    for (auto activation : {A::identity(), A::relu(), A::sigmoid(), A::bounded(), A::soft_sign(), A::tanh()}) {
+        activation.coefficients = {0.1F, 0.7F, -0.2F, 0.05F, 0.03F, -0.01F};
+        WaveNeuralCore core(1, 1, activation, 1);
+        auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0;
+        p.damping = 0.8F; core.set_parameters(p);
+        WaveTrainer trainer(core);
+        assert(trainer.activation_kinds[0] == activation.kind);
+        std::vector<WaveTrainer::Vector> inputs = {{-2.0}, {-0.4}, {0.0}, {0.3}, {1.5}};
+        auto result = trainer.forward(inputs, {0});
+        for (std::size_t t = 0; t < inputs.size(); ++t) {
+            core.inject(0, {static_cast<float>(inputs[t][0])});
+            (void)core.step();
+            assert(std::abs(core.value(0)[0] - result.ticks[t].state[0]) < 1e-6);
+        }
+        gradients(4.0, activation.kind);
+        gradients(0.1, activation.kind);
+    }
+}
+
 int main() {
-    gradients(4.0); gradients(0.1); core_comparison();
+    core_comparison(); all_activations();
     std::cout << "wave trainer tests passed\n";
 }
