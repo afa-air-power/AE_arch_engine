@@ -61,6 +61,7 @@ docs/adr/find.sh --check  # проверить, что ADR и код ссыла�
 | [0014](0014-build-portability-and-hip.md) | Сборка и переносимость: C++23, CMake+Make, HIP/ROCm | Accepted |
 | [0015](0015-wave-context-control.md) | Волновой контур и управление контекстом | Proposed |
 | [0016](0016-fractal-neuron-organization.md) | Иерархическая организация нейронов | Proposed |
+| [0017](0017-heterogeneous-wave-architecture.md) | Разнородные функции и связи нейронов | Proposed |
 
 ## Сквозные инварианты проекта
 

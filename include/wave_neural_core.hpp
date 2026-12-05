@@ -36,11 +36,26 @@ public:
         Scalar damping = 1.0F;
     };
 
-    // f(x) = c0 + c1*tanh(x) + ... + c5*tanh(x)^5.
     struct Activation {
+        enum class Kind : std::uint8_t { TANH_POLYNOMIAL, IDENTITY, RELU, SIGMOID, BOUNDED, SOFT_SIGN };
+
+        // For TANH_POLYNOMIAL: f(x) = sum(coefficients[i] * tanh(x)^i).
         std::array<Scalar, MAX_POLYNOMIAL_DEGREE + 1> coefficients{};
+        Kind kind = Kind::TANH_POLYNOMIAL;
 
         [[nodiscard]] Scalar operator()(Scalar x) const noexcept {
+            switch (kind) {
+            case Kind::IDENTITY: return x;
+            case Kind::RELU: return std::max(x, 0.0F);
+            case Kind::SIGMOID:
+                if (x >= 0.0F) return 1.0F / (1.0F + std::exp(-x));
+                else { const Scalar e = std::exp(x); return e / (1.0F + e); }
+            case Kind::BOUNDED: return std::clamp(x, -1.0F, 1.0F);
+            case Kind::SOFT_SIGN:
+                if (std::isinf(x)) return std::copysign(1.0F, x);
+                return x / (1.0F + std::abs(x));
+            case Kind::TANH_POLYNOMIAL: break;
+            }
             const Scalar t = std::tanh(x);
             Scalar result = 0.0F;
             Scalar power = 1.0F;
@@ -54,6 +69,26 @@ public:
         static Activation tanh() noexcept {
             Activation result;
             result.coefficients[1] = 1.0F;
+            return result;
+        }
+
+        static Activation tanh_polynomial(std::array<Scalar, MAX_POLYNOMIAL_DEGREE + 1> coefficients) noexcept {
+            Activation result;
+            result.coefficients = coefficients;
+            return result;
+        }
+
+        static Activation identity() noexcept { return with_kind(Kind::IDENTITY); }
+        static Activation relu() noexcept { return with_kind(Kind::RELU); }
+        static Activation sigmoid() noexcept { return with_kind(Kind::SIGMOID); }
+        // Hard clamp to [-1, 1].
+        static Activation bounded() noexcept { return with_kind(Kind::BOUNDED); }
+        static Activation soft_sign() noexcept { return with_kind(Kind::SOFT_SIGN); }
+
+    private:
+        static Activation with_kind(Kind kind) noexcept {
+            Activation result;
+            result.kind = kind;
             return result;
         }
     };
@@ -299,8 +334,10 @@ private:
             1.0F - magnitude / parameters_.oscillation_epsilon,
             -1.0F, 1.0F) * parameters_.coefficient_learning_rate;
         for (auto& activation : activations_) {
-            activation.coefficients[0] -= transfer;
-            activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
+            if (activation.kind == Activation::Kind::TANH_POLYNOMIAL) {
+                activation.coefficients[0] -= transfer;
+                activation.coefficients[MAX_POLYNOMIAL_DEGREE] += transfer;
+            }
         }
         Scalar controller = 0.0F;
         Scalar reader = 0.0F;

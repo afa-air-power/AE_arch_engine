@@ -26,7 +26,7 @@ public:
     using ClusterId = std::size_t;
 
     enum class Role : std::uint8_t { STANDARD, INPUT, INTEGRATOR, CONTROLLER, READER, OUTPUT };
-    enum class ActivationKind : std::uint8_t { TANH, LINEAR, RELU, SOFT_SIGN };
+    enum class ActivationKind : std::uint8_t { TANH, LINEAR, RELU, SOFT_SIGN, SIGMOID, BOUNDED };
 
     struct Group {
         GroupId id = 0;
@@ -118,6 +118,11 @@ public:
         core_.set_activation(node, activation(kind));
     }
 
+    void set_activation(NodeId node, WaveNeuralCore::Activation function) {
+        check_node(node);
+        core_.set_activation(node, function);
+    }
+
     void add_connection(NodeId source, NodeId destination, Scalar weight, bool feedback = false) {
         check_node(source); check_node(destination);
         if (!std::isfinite(weight) || std::abs(weight) > 1.0F)
@@ -155,14 +160,17 @@ private:
             throw std::invalid_argument("invalid graph dimensions");
         return count;
     }
-    // These are polynomial profiles in tanh(x), not exact ReLU/linear functions.
     static WaveNeuralCore::Activation activation(ActivationKind kind) noexcept {
-        WaveNeuralCore::Activation result{};
-        if (kind == ActivationKind::TANH) result.coefficients[1] = 1.0F;
-        else if (kind == ActivationKind::LINEAR) { result.coefficients[1] = 1.0F; result.coefficients[3] = -0.33333334F; result.coefficients[5] = 0.13333334F; }
-        else if (kind == ActivationKind::RELU) { result.coefficients[0] = 0.5F; result.coefficients[1] = 0.5F; }
-        else { result.coefficients[1] = 1.25F; result.coefficients[3] = -0.25F; }
-        return result;
+        using Activation = WaveNeuralCore::Activation;
+        switch (kind) {
+        case ActivationKind::TANH: return Activation::tanh();
+        case ActivationKind::LINEAR: return Activation::identity();
+        case ActivationKind::RELU: return Activation::relu();
+        case ActivationKind::SOFT_SIGN: return Activation::soft_sign();
+        case ActivationKind::SIGMOID: return Activation::sigmoid();
+        case ActivationKind::BOUNDED: return Activation::bounded();
+        }
+        return Activation::tanh();
     }
     static WaveNeuralCore::NodeRole to_core_role(Role role) noexcept {
         if (role == Role::CONTROLLER) return WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER;

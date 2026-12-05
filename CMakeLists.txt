@@ -82,6 +82,14 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_hierarchical_wave_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_HierarchicalWaveTests COMMAND ae_hierarchical_wave_tests)
 
+    add_executable(ae_wave_activation_tests tests/test_wave_activation.cpp)
+    target_link_libraries(ae_wave_activation_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveActivationTests COMMAND ae_wave_activation_tests)
+
+    add_executable(ae_wave_architecture_tests tests/test_wave_architecture.cpp)
+    target_link_libraries(ae_wave_architecture_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveArchitectureTests COMMAND ae_wave_architecture_tests)
+
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(
