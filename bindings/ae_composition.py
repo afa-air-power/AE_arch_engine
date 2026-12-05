@@ -29,6 +29,14 @@ class AgentResult:
     def failure(cls, error: str, **metadata: Any) -> "AgentResult":
         return cls(False, error=str(error), metadata=metadata)
 
+    def to_response(self, *, source: Optional[str] = None, latency_ms: float | None = None) -> Any:
+        """Return the opt-in structured response contract representation."""
+        try:
+            from .response_contract import response_from_agent_result
+        except ImportError:
+            from response_contract import response_from_agent_result
+        return response_from_agent_result(self, source=source, latency_ms=latency_ms)
+
 
 class Agent:
     """Минимальный протокол агента без зависимости от фреймворков."""

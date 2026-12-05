@@ -150,6 +150,18 @@ if(AE_BUILD_TESTS)
                 "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wave_wrapper.py
         )
+        add_test(
+            NAME AE_ResponseContractTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/bindings:${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_response_contract.py
+        )
+        add_test(
+            NAME AE_OfflineBenchmarkTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/build:${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ae_offline_benchmark.py
+        )
         if(AE_BUILD_PYBIND11)
             add_test(
                 NAME AE_WaveTrainerBindingsTests

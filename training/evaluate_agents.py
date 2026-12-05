@@ -110,13 +110,22 @@ def _same(actual: Any, expected: Any) -> bool:
     return actual == expected
 
 
+def _as_agent_result(value: Any) -> AgentResult:
+    """Normalize AgentResult across source-tree and installed-module imports."""
+    if isinstance(value, AgentResult):
+        return value
+    # ``ae_composition`` can be imported both as a top-level module and as
+    # ``bindings.ae_composition``; avoid nesting an equivalent result merely
+    # because Python assigned it a different class identity.
+    if all(hasattr(value, attr) for attr in ("ok", "value", "error", "metadata")):
+        return AgentResult(bool(value.ok), value.value, value.error, value.metadata)
+    return AgentResult.success(value)
+
+
 def _result_from_output(output: Any, output_node: str | None) -> AgentResult:
-    if isinstance(output, AgentResult):
-        return output
     if isinstance(output, dict) and output_node is not None:
-        selected = output.get(output_node)
-        return selected if isinstance(selected, AgentResult) else AgentResult.success(selected)
-    return output if isinstance(output, AgentResult) else AgentResult.success(output)
+        return _as_agent_result(output.get(output_node))
+    return _as_agent_result(output)
 
 
 def evaluate_cases(agent: Any, cases: Iterable[EvaluationCase], *, output_node: str | None = None,

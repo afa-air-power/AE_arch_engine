@@ -51,6 +51,33 @@ AE. Приложение может самостоятельно выполни�
 относится только к выходу/трассировке самого AE, а не к последующему тексту
 LLM.
 
+## Единый response contract
+
+Для интеграций доступен опциональный модуль `bindings/response_contract.py`.
+Он не меняет совместимый API `AgentResult`, но позволяет привести AE, LLM и
+граф к одной JSON-схеме:
+
+- `status`: только `verified`, `unverified`, `fallback` или `error`;
+- `provenance`: источник и область проверки;
+- `agent_results`: результаты узлов графа;
+- `metrics.latency_ms`: измеренная задержка;
+- `error`: обязательен только для статуса `error`.
+
+`verified` принимается только для источника `ae` с явной
+`verification_scope`. Поэтому даже ошибочно выставленный `verified=True` у LLM
+адаптируется в `unverified`. Примеры:
+
+```python
+from response_contract import response_from_graph
+
+response = response_from_graph(graph.run({"query": "пример"}), "join", latency_ms=2.4)
+print(response.to_json())
+```
+
+Также доступны `AgentResult.to_response()`, `adapt_agent_result()` и
+`response_from_ae_output()`. Валидация выполняется перед сериализацией и при
+`Response.from_json()`; значения должны быть JSON-сериализуемыми.
+
 ## Проверка
 
 ```bash
