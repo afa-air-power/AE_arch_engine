@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+# Publish the previous commit's captured results into the tracked table.
+python3 tools/training_ledger.py publish || echo "post-commit: pending ledger publish failed" >&2
+# Capture this commit for publication after the next commit.
+python3 tools/training_ledger.py capture || echo "post-commit: training ledger capture failed" >&2
+exit 0

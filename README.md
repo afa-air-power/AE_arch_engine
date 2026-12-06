@@ -169,6 +169,7 @@ ctest --test-dir build --output-on-failure
 - `docs/README.md` — расширенное описание C++ API, структуры и benchmark.
 - `docs/WAVE_RUNTIME.md` — точки входа, запуск wave runtime и частые вопросы.
 - `docs/TRAINING.md` — признаки, датасеты, обучение и предметные метрики.
+- `docs/TRAINING_LEDGER.md` — локальный post-commit журнал существующих результатов обучения.
 - `docs/derivative_learning_experiment.md` — эксперимент обучаемости временных производных.
 - `docs/LABELING.md` — ручная разметка корпусов.
 - `docs/LABELING_SCIENCE.md` — научный корпус и аудит разметки.

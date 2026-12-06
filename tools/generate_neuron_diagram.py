@@ -68,6 +68,10 @@ def render(nodes: int = 32, group_size: int = 16) -> str:
         for offset in range(lane_begin, output):
             lines.append(f"    {ids[offset - 2]} -->|0.75 local lane| {ids[offset]}")
         if output >= lane_begin:
+            for offset in range(1, output):
+                cross_destination = offset + 1 if offset % 2 == 0 else offset + 3
+                if cross_destination < output:
+                    lines.append(f"    {ids[offset]} -->|0.25 cross-lane| {ids[cross_destination]}")
             lines.append(f"    {ids[output - 1]} -->|0.75 merge| {ids[output]}")
             lines.append(f"    {ids[output - 2]} -->|0.7 merge| {ids[output]}")
         if len(ids) > 1:

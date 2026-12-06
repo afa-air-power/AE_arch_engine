@@ -1,7 +1,10 @@
 #include "wave_architecture.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <iostream>
+#include <set>
+#include <utility>
 #include <stdexcept>
 #include <vector>
 
@@ -55,7 +58,10 @@ int main() {
     assert(has(2, 4, false));
     assert(has(13, 15, false));
     assert(has(14, 15, false));
+    assert(has(1, 4, false));
+    assert(has(2, 3, false));
     assert(!has(1, 2, false));
+    assert(!has(14, 15, true));
     assert(has(15, 0, true));
     assert(has(15, 16, false));
     assert(has(16, 0, true));
@@ -70,6 +76,33 @@ int main() {
         if (n > 1) {
             assert(small.graph().step() >= 1);
             assert(small.graph().core().value(1)[0] != 0.0F);
+        }
+    }
+    for (std::size_t group_size = 5; group_size <= 20; ++group_size) {
+        for (std::size_t n = 1; n <= 2 * group_size + 2; ++n) {
+            WaveArchitecture sample(n, 1, group_size);
+            assert(sample.graph().validate());
+            std::vector<std::size_t> degrees(n);
+            std::set<std::pair<std::size_t, std::size_t>> pairs;
+            for (const auto& edge : sample.connections()) {
+                assert(++degrees[edge.source] <= 4);
+                assert(pairs.emplace(edge.source, edge.destination).second);
+            }
+            for (std::size_t begin = 0; begin < n; begin += group_size) {
+                const auto end = std::min(n, begin + group_size);
+                for (std::size_t node = begin + 1; node < end - 1; ++node) {
+                    const auto destination = node % 2 == begin % 2 ? node + 1 : node + 3;
+                    if (destination >= end - 1) continue;
+                    bool found = false;
+                    for (const auto& edge : sample.connections()) {
+                        if (edge.source == node && edge.destination == destination) {
+                            assert(edge.weight == 0.25F && !edge.feedback);
+                            found = true;
+                        }
+                    }
+                    assert(found);
+                }
+            }
         }
     }
     bool rejected = false;

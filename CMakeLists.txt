@@ -155,6 +155,10 @@ if(AE_BUILD_TESTS)
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_generate_neuron_diagram.py
         )
         add_test(
+            NAME AE_TrainingLedgerTests
+            COMMAND ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_training_ledger.py
+        )
+        add_test(
             NAME AE_ResponseContractTests
             COMMAND ${CMAKE_COMMAND} -E env
                 "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/bindings:${CMAKE_CURRENT_SOURCE_DIR}"

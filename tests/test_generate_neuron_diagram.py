@@ -21,6 +21,10 @@ def test_render_describes_default_topology():
     assert "feedback" in text
     assert "n0 -->|0.75 lane A| n1" in text
     assert "n0 -->|0.7 lane B| n2" in text
+    assert "n1 -->|0.25 cross-lane| n4" in text
+    assert "n2 -->|0.25 cross-lane| n3" in text
+    assert "n3 -->|0.25 cross-lane| n6" not in text
+    assert "n4 -->|0.25 cross-lane| n5" not in text
     assert "n3 -->|0.7 merge| n5" in text
     assert "nodes=12" in text
 
