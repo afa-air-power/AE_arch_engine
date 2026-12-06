@@ -50,6 +50,12 @@ int main() {
         return false;
     };
     assert(has(0, 1, false));
+    assert(has(0, 2, false));
+    assert(has(1, 3, false));
+    assert(has(2, 4, false));
+    assert(has(13, 15, false));
+    assert(has(14, 15, false));
+    assert(!has(1, 2, false));
     assert(has(15, 0, true));
     assert(has(15, 16, false));
     assert(has(16, 0, true));

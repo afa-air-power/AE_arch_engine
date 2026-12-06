@@ -1,0 +1,17 @@
+#!/bin/sh
+# Opt in with: git config core.hooksPath tools/git-hooks
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+build_dir=${AE_PRECOMMIT_BUILD_DIR:-/tmp/ae-arch-precommit-build}
+echo "pre-commit: checking generated neuron diagram"
+python3 tools/generate_neuron_diagram.py --check || {
+  echo "Regenerate with: python3 tools/generate_neuron_diagram.py" >&2
+  exit 1
+}
+echo "pre-commit: running diagram tests"
+python3 -m pytest -q tests/test_generate_neuron_diagram.py
+echo "pre-commit: building and running CTest ($build_dir)"
+cmake -S . -B "$build_dir" -DCMAKE_BUILD_TYPE=Debug -DAE_BUILD_PYBIND11=OFF
+cmake --build "$build_dir" --parallel
+ctest --test-dir "$build_dir" --output-on-failure

@@ -11,7 +11,8 @@
 namespace ae::mind {
 
 // Contiguous leaf groups of up to group_size nodes are collected in branches
-// of eight. Each leaf has a local chain; its first node is its representative.
+// of eight. Each leaf splits into two local lanes that merge at its last node;
+// its first node is its representative.
 class WaveArchitecture {
 public:
     using Graph = HierarchicalWaveGraph;
@@ -56,7 +57,20 @@ public:
                 case Graph::Role::OUTPUT: graph_.set_activation(node, Function::BOUNDED); break;
                 default: graph_.set_activation(node, offset % 2 == 0 ? Function::RELU : Function::TANH); break;
                 }
-                if (node > begin) connect(node - 1, node, 0.75F, false);
+            }
+            // Split the body into two lanes and merge both lanes at the output.
+            // The fan-out is deliberately bounded so the graph's out-degree
+            // contract remains valid even when bridge and feedback edges exist.
+            if (end - begin > 1) connect(begin, begin + 1, 0.75F, false);
+            if (end - begin > 2) connect(begin, begin + 2, 0.7F, false);
+            const NodeId output = end - 1;
+            if (end - begin >= 4) {
+                const NodeId lane_begin = begin + 3;
+                for (NodeId node = lane_begin; node < output; ++node) {
+                    connect(node - 2, node, 0.75F, false);
+                }
+                connect(output - 1, output, 0.75F, false);
+                connect(output - 2, output, 0.7F, false);
             }
             if (end - begin > 1) connect(end - 1, begin, 0.2F, true);
             if (group > 0) {

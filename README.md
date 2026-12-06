@@ -174,6 +174,7 @@ ctest --test-dir build --output-on-failure
 - `docs/LABELING_SCIENCE.md` — научный корпус и аудит разметки.
 - `docs/ACCURACY.md` — измерения точности и рекомендации.
 - `docs/adr/README.md` — индекс Architecture Decision Records.
+- `docs/NEURON_DIAGRAM.md` — генерируемая Mermaid-схема типичной wave-структуры нейронов и безопасное обновление через подключаемый hook.
 
 ## HIP / Vega 7
 

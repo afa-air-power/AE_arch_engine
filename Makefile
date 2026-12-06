@@ -33,6 +33,7 @@ test: all
 	./$(TEST_BIN)
 	python3 tests/test_bindings.py
 	python3 tests/test_graph_training.py
+	python3 tests/test_generate_neuron_diagram.py
 
 bench: $(BENCH_BIN)
 	./$(BENCH_BIN)
