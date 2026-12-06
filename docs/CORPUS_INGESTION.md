@@ -106,6 +106,11 @@ samples защитная проверка не заменяет проверку
 документы с разными ID следует явно сгруппировать. `source`, `license` и
 исходный `provenance` сохраняются в каждом sample.
 
+Независимая разметка научных title/abstract, near-duplicate аудит и readout
+runtime-признаков описаны в [LABELING_SCIENCE.md](LABELING_SCIENCE.md).
+Волна `science_manual_v1` пока не human-verified: первый проход сделан
+ассистентом, статус — `pending_human_audit`.
+
 См. [готовность обучения](WAVE_TRAINING_READINESS.md).
 
 ## Утечки и ограничения

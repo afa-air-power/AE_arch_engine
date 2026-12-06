@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Collect observable AE runtime signals for a science JSONL corpus.
 
-This records actual pipeline outputs and weak metadata topics separately. It does
-not invent per-node wave states or teacher targets: the current public runtime
-only exposes the intent vector and aggregate wave temperature.
+This records actual pipeline outputs and weak metadata topics separately. New
+builds expose the request-local wave trace (per-tick node values, reader
+context, edge activity and the context command). Older builds only expose the
+intent vector and aggregate wave temperature, so the trace is optional and the
+manifest records whether it was observed.
 """
 from __future__ import annotations
 
@@ -22,6 +24,47 @@ def _jsonable(value: Any) -> Any:
     if hasattr(value, "__dict__"):
         return {name: _jsonable(item) for name, item in vars(value).items()}
     return str(value)
+
+
+def _trace_payload(trace: Any) -> dict[str, Any] | None:
+    """Convert an enabled pybind WaveTrace into plain JSON; keep older builds working."""
+    if trace is None or not bool(getattr(trace, "enabled", False)):
+        return None
+    ticks = []
+    for tick in trace.ticks:
+        ticks.append({
+            "temperature": float(tick.temperature),
+            "active_nodes": int(tick.active_nodes),
+            "mean_abs_state": float(tick.mean_abs_state),
+            "node_values": [float(value) for value in tick.node_values],
+            "context": [float(value) for value in tick.context],
+            "edges": [
+                {
+                    "source": int(edge.source),
+                    "destination": int(edge.destination),
+                    "weight": float(edge.weight),
+                    "activity": float(edge.activity),
+                    "feedback": bool(edge.feedback),
+                }
+                for edge in tick.edges
+            ],
+        })
+    command = trace.context_command
+    return {
+        "enabled": True,
+        "node_count": int(trace.node_count),
+        "vector_dimension": int(trace.vector_dimension),
+        "ticks": ticks,
+        "final_node_values": [float(value) for value in trace.final_node_values],
+        "final_context": [float(value) for value in trace.final_context],
+        "context_command": {
+            "requested_root": int(command.requested_root),
+            "spawn_parent": int(command.spawn_parent),
+            "spawn_strength": float(command.spawn_strength),
+            "graph_shift": float(command.graph_shift),
+            "confidence": float(command.confidence),
+        },
+    }
 
 
 def _split_for(group: str, seed: str = "science-runtime-v1") -> str:
@@ -54,6 +97,7 @@ def collect(input_path: str | Path, output_path: str | Path, *, rag_nodes: int =
         pipeline = ae.AEEnginePipeline(rag_nodes, rag_avg_degree)
         result = pipeline.infer(query, -1, False)
         intent = [float(value) for value in result.intent_vector]
+        wave_trace = _trace_payload(getattr(result, "wave_trace", None))
         provenance = document.get("provenance")
         group = provenance.get("document_group") if isinstance(provenance, dict) else None
         group = str(group or ident)
@@ -76,8 +120,11 @@ def collect(input_path: str | Path, output_path: str | Path, *, rag_nodes: int =
                 "optimal_path": [int(node) for node in result.optimal_path],
                 "latency_us": float(result.latency_us),
                 "nl_consistent": bool(result.natural_language.consistent),
+                "wave_trace": wave_trace,
             },
-            "unobserved_wave_state": ["per_tick_node_state", "context", "pending", "edge_activity", "context_command"],
+            "unobserved_wave_state": (["pending"] if wave_trace is not None else
+                                       ["per_tick_node_state", "context", "pending",
+                                        "edge_activity", "context_command"]),
             "provenance": {
                 "source": document.get("source"), "license": document.get("license"),
                 "retrieved_at": document.get("retrieved_at"), "record": provenance,
@@ -91,11 +138,14 @@ def collect(input_path: str | Path, output_path: str | Path, *, rag_nodes: int =
     if output.exists():
         raise FileExistsError(output)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    trace_observed = any(record["runtime_observed"]["wave_trace"] is not None
+                         for record in records)
     manifest = {"format": "ae-science-runtime-observations-v1", "input_sha256": digest,
                 "records": len(records), "rag_nodes": rag_nodes, "rag_avg_degree": rag_avg_degree,
                 "labels": "weak_metadata_topics", "human_verified": False,
-                "wave_trace": {"final_temperature": True, "per_tick_state": False,
-                               "context": False, "edge_activity": False}, "samples": records}
+                "wave_trace": {"final_temperature": True, "per_tick_state": trace_observed,
+                               "context": trace_observed, "edge_activity": trace_observed,
+                               "context_command": trace_observed}, "samples": records}
     output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"format": manifest["format"], "records": len(records), "output": str(output),
             "license_override": allow_unverified_license}

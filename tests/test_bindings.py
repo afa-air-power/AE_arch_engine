@@ -30,6 +30,14 @@ def main() -> None:
         assert res.nl_cluster_recall >= 0.99
         assert res.nl_reparsed_morphemes > 0
         assert "Обратный разбор" in res.nl_feedback
+        assert res.wave_trace["enabled"] is True
+        assert res.wave_trace["node_count"] == 64
+        assert len(res.wave_trace["ticks"]) == 3
+        for tick in res.wave_trace["ticks"]:
+            assert len(tick["node_values"]) == 64
+            assert len(tick["context"]) == 1
+            assert tick["edges"], "trace must expose edge activity"
+        assert "context_command" in res.wave_trace
 
         engine.reroot(8)
         res_reroot = engine.infer("нейро граф мыслей", target_hint=500)

@@ -16,6 +16,21 @@
 получают автоматически сгенерированные целевые метки. Нужна отдельная
 проверенная разметка held-out, не использованная для настройки модели.
 
+Первая независимая волна `training/corpora/science_manual_v1.json` уже
+размечена по title/abstract, но не является human-verified: первый проход
+сделан ассистентом. В ней 100 записей, 14 меток, 3 cross-split
+near-duplicate группы и 1 retraction notice; чистый test содержит только
+5 уникальных работ. Runtime trace расширен: `InferenceResult` и C ABI
+теперь отдают per-tick node values, context, edge activity и
+`context_command`. Grouped CV всё равно не показывает семантического
+преимущества: lexical `0.311` против permutation `0.125 ± 0.026`, а
+`runtime_trace` `0.293` против permutation `0.269 ± 0.016`. `optimal_path`
+по-прежнему одинаков во всех 99 записях, `path_bottleneck` всегда 120,
+`nl_consistent` всегда `True`, а `context_command` константен. Детали и
+команды — в [LABELING_SCIENCE.md](LABELING_SCIENCE.md). До human audit и
+расширения корпуса эти метки нельзя использовать как доказательство
+качества.
+
 При подготовке научных работ необходимо группировать версии и копии одного
 документа до разделения. Точная дедупликация текста не исключает близких
 перефразировок и разных версий, а цитирования могут связать train и test.

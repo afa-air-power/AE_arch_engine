@@ -131,6 +131,37 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("refinement_passes", &NaturalLanguageReport::refinement_passes)
         .def_readonly("consistent", &NaturalLanguageReport::consistent);
 
+    py::class_<WaveNeuralCore::ContextCommand>(m, "WaveContextCommand")
+        .def_readonly("requested_root", &WaveNeuralCore::ContextCommand::requested_root)
+        .def_readonly("spawn_parent", &WaveNeuralCore::ContextCommand::spawn_parent)
+        .def_readonly("spawn_strength", &WaveNeuralCore::ContextCommand::spawn_strength)
+        .def_readonly("graph_shift", &WaveNeuralCore::ContextCommand::graph_shift)
+        .def_readonly("confidence", &WaveNeuralCore::ContextCommand::confidence);
+
+    py::class_<WaveEdgeTrace>(m, "WaveEdgeTrace")
+        .def_readonly("source", &WaveEdgeTrace::source)
+        .def_readonly("destination", &WaveEdgeTrace::destination)
+        .def_readonly("weight", &WaveEdgeTrace::weight)
+        .def_readonly("activity", &WaveEdgeTrace::activity)
+        .def_readonly("feedback", &WaveEdgeTrace::feedback);
+
+    py::class_<WaveTraceTick>(m, "WaveTraceTick")
+        .def_readonly("node_values", &WaveTraceTick::node_values)
+        .def_readonly("context", &WaveTraceTick::context)
+        .def_readonly("edges", &WaveTraceTick::edges)
+        .def_readonly("temperature", &WaveTraceTick::temperature)
+        .def_readonly("active_nodes", &WaveTraceTick::active_nodes)
+        .def_readonly("mean_abs_state", &WaveTraceTick::mean_abs_state);
+
+    py::class_<WaveTrace>(m, "WaveTrace")
+        .def_readonly("node_count", &WaveTrace::node_count)
+        .def_readonly("vector_dimension", &WaveTrace::vector_dimension)
+        .def_readonly("ticks", &WaveTrace::ticks)
+        .def_readonly("final_node_values", &WaveTrace::final_node_values)
+        .def_readonly("final_context", &WaveTrace::final_context)
+        .def_readonly("context_command", &WaveTrace::context_command)
+        .def_readonly("enabled", &WaveTrace::enabled);
+
     py::class_<InferenceResult>(m, "InferenceResult")
         .def_readonly("intent_vector", &InferenceResult::intent_vector)
         .def_readonly("sentence", &InferenceResult::sentence)
@@ -141,6 +172,7 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("max_flow", &InferenceResult::max_flow)
         .def_readonly("path_bottleneck", &InferenceResult::path_bottleneck)
         .def_readonly("wave_temperature", &InferenceResult::wave_temperature)
+        .def_readonly("wave_trace", &InferenceResult::wave_trace)
         .def_readonly("optimal_path", &InferenceResult::optimal_path)
         .def_readonly("time_ray", &InferenceResult::time_ray)
         .def_readonly("ast", &InferenceResult::ast)

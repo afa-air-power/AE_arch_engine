@@ -29,6 +29,41 @@
 
 namespace ae::mind {
 
+// Per-edge activity captured after a tick. `activity` is derived from the
+// source node state, edge weight and the tick temperature; it is a diagnostic
+// observable, not a replay of the exact propagation product.
+struct WaveEdgeTrace {
+    int source = 0;
+    int destination = 0;
+    float weight = 0.0F;
+    float activity = 0.0F;
+    bool feedback = false;
+};
+
+// One synchronous wave tick. `node_values` has one scalar per graph node,
+// `context` is the reader context (dimension 1 in the current runtime), and
+// `edges` preserves the outgoing edge order used by WaveNeuralCore.
+struct WaveTraceTick {
+    std::vector<float> node_values;
+    std::vector<float> context;
+    std::vector<WaveEdgeTrace> edges;
+    float temperature = 0.0F;
+    int active_nodes = 0;
+    float mean_abs_state = 0.0F;
+};
+
+// Observable runtime trace for the three request-local ticks. The pipeline
+// still does not persist per-request wave state between inferences.
+struct WaveTrace {
+    int node_count = 0;
+    int vector_dimension = 0;
+    std::vector<WaveTraceTick> ticks;
+    std::vector<float> final_node_values;
+    std::vector<float> final_context;
+    WaveNeuralCore::ContextCommand context_command{};
+    bool enabled = false;
+};
+
 struct InferenceResult {
     std::array<float, TaylorIntentKernel::INTENT_DIM> intent_vector{};
     lang::ParseResult morphology;
@@ -40,6 +75,7 @@ struct InferenceResult {
     int max_flow = 0;
     int path_bottleneck = 0;
     float wave_temperature = 0.0F;
+    WaveTrace wave_trace;
     std::vector<int> optimal_path;
     TimeRayReport time_ray;
     ASTPromptResult ast;
@@ -63,6 +99,7 @@ struct CoreSignals {
     int max_flow = 0;
     int path_bottleneck = 0;
     float wave_temperature = 0.0F;
+    WaveTrace wave_trace;
     std::vector<int> optimal_path;
     double latency_us = 0.0;
 };

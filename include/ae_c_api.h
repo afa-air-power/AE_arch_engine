@@ -73,6 +73,10 @@ const char* ae_engine_get_last_trace(const AEEngineHandle* handle);
 // ADR-0008: docs/adr/0008-natural-language-round-trip.md
 const char* ae_engine_get_last_nl(const AEEngineHandle* handle);
 const char* ae_engine_get_last_nl_feedback(const AEEngineHandle* handle);
+// ADR-0015: docs/adr/0015-wave-context-control.md
+// JSON for the last request: per-tick node values, reader context, edge
+// activity and the context command. Empty string if the trace is disabled.
+const char* ae_engine_get_last_wave_trace(const AEEngineHandle* handle);
 
 #ifdef __cplusplus
 }

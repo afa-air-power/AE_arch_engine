@@ -1,0 +1,1682 @@
+{
+  "format": "science-manual-annotations-v1",
+  "name": "science_manual_v1",
+  "version": 1,
+  "created_at": "2026-12-06",
+  "annotator": "assistant-independent-v1",
+  "human_verified": false,
+  "review_status": "pending_human_audit",
+  "annotation_basis": "title and abstract; title-only when abstract is missing",
+  "source": "data/science/openalex-knowledge-graph.jsonl",
+  "source_sha256": "6f71d823408760bc52bb1beaf451df5c90fee219e335a1eb587d0f4018902d4d",
+  "source_records": 100,
+  "label_schema": [
+    "recommendation",
+    "knowledge_distillation",
+    "kg_embedding_completion",
+    "kg_reasoning_alignment",
+    "nlp_information_extraction",
+    "graph_learning",
+    "biomedical_drug_discovery",
+    "clinical_healthcare",
+    "cybersecurity_privacy",
+    "education_analytics",
+    "industrial_energy",
+    "environment_mobility",
+    "social_networks",
+    "survey_review"
+  ],
+  "label_definitions": {
+    "recommendation": "Recommender/ranking/personalization systems, including item, POI, content or fund recommendation.",
+    "knowledge_distillation": "Teacher-student distillation, GNN compression or knowledge transfer between models.",
+    "kg_embedding_completion": "KG embeddings, knowledge base completion, link prediction, temporal KG completion.",
+    "kg_reasoning_alignment": "Multi-hop KG reasoning/querying, entity alignment, node importance, cardinality, KG construction.",
+    "nlp_information_extraction": "Question answering/generation, relation extraction, entity disambiguation, text aggregation.",
+    "graph_learning": "General GNN architecture, representation learning, node classification, dynamic graphs, theory or neuro-symbolic methods.",
+    "biomedical_drug_discovery": "Drug discovery, DDI, protein-ligand, synthetic lethality, microbe-disease, multi-omics or biomedical KGs.",
+    "clinical_healthcare": "Clinical diagnosis, risk prediction, medical imaging, EHR or patient-facing healthcare applications.",
+    "cybersecurity_privacy": "Malware, intrusion, smart contracts, threat intelligence, privacy or federated security.",
+    "education_analytics": "Knowledge tracing, student assessment, feedback or learning analytics.",
+    "industrial_energy": "Power systems, manufacturing, maintenance, fault diagnosis/localization or supply chains.",
+    "environment_mobility": "Air quality, environmental forecasting, traffic, POI or mobility prediction.",
+    "social_networks": "Social recommendation, social graph analysis or social-platform content delivery.",
+    "survey_review": "Survey, review, tutorial, introduction or overview; may co-occur with a task label."
+  },
+  "notes": [
+    "Labels are an independent annotation pass over titles/abstracts, not the OpenAlex topic metadata.",
+    "They are not human-verified. Keep human_verified=false until a second human reviewer signs off.",
+    "Exclude retraction notices and cross-split near-duplicates from held-out evaluation."
+  ],
+  "samples": [
+    {
+      "id": "https://openalex.org/W3035011799",
+      "title": "KGNN: Knowledge Graph Neural Network for Drug-Drug Interaction Prediction",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.95,
+      "evidence": "DDI prediction with a knowledge graph neural network.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4388366197",
+      "title": "A deep learning knowledge graph neural network for recommender systems",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge graph neural network for recommender systems.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3181518724",
+      "title": "KG4SL: knowledge graph neural network for synthetic lethality prediction in human cancers",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.95,
+      "evidence": "Synthetic lethality link prediction in human cancers.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4400386332",
+      "title": "Hyper-relational knowledge graph neural network for next POI recommendation",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "recommendation",
+        "environment_mobility"
+      ],
+      "confidence": 0.85,
+      "evidence": "Next POI recommendation (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4298007481",
+      "title": "Quaternion-based knowledge graph neural network for social recommendation",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "recommendation",
+        "social_networks"
+      ],
+      "confidence": 0.85,
+      "evidence": "Social recommendation with a quaternion KGNN (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4400349746",
+      "title": "Nutrition-Related Knowledge Graph Neural Network for Food Recommendation",
+      "year": 2024,
+      "split": "val",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Nutrition-aware food recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4214630692",
+      "title": "Exploring Multi-Dimension User-Item Interactions With Attentional Knowledge Graph Neural Networks for Recommendation",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Attentional KGNN for user-item recommendation.",
+      "flags": [
+        "cross_split_near_duplicate",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W3112578628"
+      ],
+      "near_duplicate_group": "mi-kgnn",
+      "notes": "near-duplicate group 'mi-kgnn'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W4386049710",
+      "title": "Differentially Private Knowledge Graph Neural Network for Recommeder System",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "recommendation",
+        "cybersecurity_privacy"
+      ],
+      "confidence": 0.9,
+      "evidence": "Differentially private KGNN for recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4413785131",
+      "title": "Propagation depth-aware knowledge graph neural networks for recommendation",
+      "year": 2025,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Propagation depth-aware KGNN for recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3169839500",
+      "title": "Gated Knowledge Graph Neural Networks for Top-N Recommendation System",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Gated KGNN for top-N recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4283269373",
+      "title": "KGNMDA: A Knowledge Graph Neural Network Method for Predicting Microbe-Disease Associations",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Microbe-disease association prediction via KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4387846324",
+      "title": "Disentangled Interest importance aware Knowledge Graph Neural Network for Fund Recommendation",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Fund recommendation with a disentangled KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4399995443",
+      "title": "Knowledge Graph Neural Network With Spatial-Aware Capsule for Drug-Drug Interaction Prediction",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Drug-drug interaction prediction with a spatial-aware capsule KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4401967293",
+      "title": "A feature-enhanced knowledge graph neural network for machine learning method recommendation",
+      "year": 2024,
+      "split": "test",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Machine-learning method recommendation with a KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4390413985",
+      "title": "An effective framework for predicting drug–drug interactions based on molecular substructures and knowledge graph neural network",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Drug-drug interaction prediction from molecular substructures (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4400390591",
+      "title": "G– PLIP: Knowledge graph neural network for structure-free protein–ligand bioactivity prediction",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Protein-ligand bioactivity prediction on a heterogeneous KG.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4402187035",
+      "title": "AKGNN: Attribute Knowledge Graph Neural Networks Recommendation for Corporate Volunteer Activities",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Corporate volunteer activity recommendation with an attribute KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4316494586",
+      "title": "SLGNN: synthetic lethality prediction in human cancers based on factor-aware knowledge graph neural network",
+      "year": 2023,
+      "split": "val",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Synthetic lethality prediction with a factor-aware KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4409228915",
+      "title": "Interpretable high-order knowledge graph neural network for predicting synthetic lethality in human cancers",
+      "year": 2025,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Interpretable high-order KGNN for synthetic lethality.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4285818445",
+      "title": "A Comprehensive Survey of Graph Neural Networks for Knowledge Graphs",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "kg_embedding_completion",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Survey of GNNs for knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7163687237",
+      "title": "Knowledge Graph Neural Network Enabled Personalized and Efficient Content Caching for Large-Scale Social Networks",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "graph_learning",
+        "social_networks"
+      ],
+      "confidence": 0.75,
+      "evidence": "KGNN-based personalized content caching in social networks.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3112578628",
+      "title": "MI-KGNN: Exploring Multi-dimension Interactions for Recommendation Based on Knowledge Graph Neural Networks",
+      "year": 2020,
+      "split": "test",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "MI-KGNN recommendation (title only).",
+      "flags": [
+        "cross_split_near_duplicate",
+        "missing_abstract",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W4214630692"
+      ],
+      "near_duplicate_group": "mi-kgnn",
+      "notes": "near-duplicate group 'mi-kgnn'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W7218483946",
+      "title": "A semantic-aware knowledge graph neural network for metabolism-mediated drug–drug interaction prediction",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Metabolism-mediated DDI prediction with a KGNN (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7234153154",
+      "title": "Enhancing Recommendation Systems through a Multi-Modal Knowledge Graph Neural Network Model",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Multi-modal KGNN for recommendation (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4394996712",
+      "title": "Multi-layered knowledge graph neural network reveals pathway-level agreement of three breast cancer multi-gene assays",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery",
+        "clinical_healthcare"
+      ],
+      "confidence": 0.8,
+      "evidence": "KGNN for breast-cancer recurrence risk from multi-gene assays.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7163133830",
+      "title": "TrustFedKG-Health: Explainability-Aware Personalized Federated Knowledge Graph Neural Network with Uncertainty-Guided Clinical Reasoning",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "clinical_healthcare",
+        "cybersecurity_privacy",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Federated KGNN for clinical disease-risk prediction.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3044167416",
+      "title": "A Survey on Graph Neural Networks for Knowledge Graph Completion",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Survey of GNNs for knowledge graph completion.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7223655866",
+      "title": "Retraction Notice: Hybrid Knowledge Graph–Neural Network Framework for Automated Student Assessment and Personalized Feedback in Higher Education",
+      "year": 2025,
+      "split": "train",
+      "labels": [
+        "education_analytics"
+      ],
+      "confidence": 0.9,
+      "evidence": "Retraction notice for an educational KG/NN framework.",
+      "flags": [
+        "retraction_notice"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": "retraction notice; exclude from topic evaluation"
+    },
+    {
+      "id": "https://openalex.org/W7203652887",
+      "title": "Query-Specific Knowledge Graph Neural Networks for Multi-Hop Question Answering via Retrieval-Augmented Generation",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "KGNN with retrieval-augmented generation for multi-hop QA.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7221568143",
+      "title": "Explainable/interpretable artificial intelligence and knowledge graph neural network for synthetic lethality prediction: overview, challenges, and future directions",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.9,
+      "evidence": "Review of explainable KGNN methods for synthetic lethality.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3189898989",
+      "title": "Graph-Free Knowledge Distillation for Graph Neural Networks",
+      "year": 2021,
+      "split": "val",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Graph-free knowledge distillation for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2945594170",
+      "title": "Estimating Node Importance in Knowledge Graphs Using Graph Neural Networks",
+      "year": 2019,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Estimating node importance in knowledge graphs with GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2980472839",
+      "title": "Graph-based Knowledge Tracing: Modeling Student Proficiency Using Graph Neural Network",
+      "year": 2019,
+      "split": "train",
+      "labels": [
+        "education_analytics",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Graph-based knowledge tracing with a GNN.",
+      "flags": [
+        "cross_split_near_duplicate",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W4200004272"
+      ],
+      "near_duplicate_group": "graph-knowledge-tracing",
+      "notes": "near-duplicate group 'graph-knowledge-tracing'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W2963406064",
+      "title": "Knowledge Transfer for Out-of-Knowledge-Base Entities : A Graph Neural Network Approach",
+      "year": 2017,
+      "split": "val",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge base completion for out-of-KB entities with GNNs.",
+      "flags": [
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W2672952450"
+      ],
+      "near_duplicate_group": "kbc-ookb",
+      "notes": "near-duplicate group 'kbc-ookb'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W7154562643",
+      "title": "A Novel Framework for Alzheimer's Disease Diagnosis from Eye-Tracking using Knowledge Graph Neural Network with Hiking Optimization Algorithm",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "clinical_healthcare",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Alzheimer's diagnosis from eye-tracking with a KGNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3212385273",
+      "title": "On Representation Knowledge Distillation for Graph Neural Networks",
+      "year": 2022,
+      "split": "val",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Representation knowledge distillation for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7238573138",
+      "title": "$K^2$-GNN: Multiple Users’ Comments Integration with Probabilistic K-Hop Knowledge Graph Neural Networks",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "K-hop KGNN for integrating multiple user comments.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3190910649",
+      "title": "Distilling Holistic Knowledge with Graph Neural Networks",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Distilling holistic knowledge with GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2996899616",
+      "title": "Relational Graph Neural Network with Hierarchical Attention for Knowledge Graph Completion",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Relational GNN with hierarchical attention for KG completion.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3174048174",
+      "title": "Amalgamating Knowledge from Heterogeneous Graph Neural Networks",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Amalgamating knowledge from heterogeneous GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3033590899",
+      "title": "Graph Hawkes Neural Network for Forecasting on Temporal Knowledge Graphs",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Graph Hawkes neural network for temporal KG forecasting.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3182763642",
+      "title": "Combining Graph Neural Networks with Expert Knowledge for Smart Contract Vulnerability Detection",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "cybersecurity_privacy",
+        "graph_learning"
+      ],
+      "confidence": 0.95,
+      "evidence": "GNNs with expert knowledge for smart-contract vulnerability detection.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3087390363",
+      "title": "RECON: Relation Extraction using Knowledge Graph Context in a Graph Neural Network",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Relation extraction using KG context in a GNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4385270535",
+      "title": "Knowledge Graph Embedding Based on Graph Neural Network",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge graph embedding with GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4391873330",
+      "title": "AKGNN-PC: An assembly knowledge graph neural network model with predictive value calibration module for refrigeration compressor performance prediction with assembly error propagation and data imbalance scenarios",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "industrial_energy",
+        "graph_learning"
+      ],
+      "confidence": 0.85,
+      "evidence": "Assembly KGNN for refrigeration compressor performance prediction (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3152626252",
+      "title": "Extract the Knowledge of Graph Neural Networks and Go Beyond it: An Effective Knowledge Distillation Framework",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge distillation framework for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4285730848",
+      "title": "Towards knowledge graph reasoning for supply chain risk management using graph neural networks",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment",
+        "industrial_energy"
+      ],
+      "confidence": 0.9,
+      "evidence": "KG reasoning with GNNs for supply-chain risk management.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2963911286",
+      "title": "Knowledge-aware Graph Neural Networks with Label Smoothness Regularization for Recommender Systems",
+      "year": 2019,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge-aware GNN with label smoothness for recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4396506525",
+      "title": "Reconstructed Graph Neural Network With Knowledge Distillation for Lightweight Anomaly Detection",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation",
+        "cybersecurity_privacy"
+      ],
+      "confidence": 0.9,
+      "evidence": "GNN distillation for lightweight IoT anomaly detection.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4385567920",
+      "title": "AdaProp: Learning Adaptive Propagation for Graph Neural Network based Knowledge Graph Reasoning",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.95,
+      "evidence": "Adaptive propagation for GNN-based KG reasoning.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3133180923",
+      "title": "Power System Network Topology Identification Based on Knowledge Graph and Graph Neural Network",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "industrial_energy"
+      ],
+      "confidence": 0.9,
+      "evidence": "Power-network topology identification via KG and GNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4205287544",
+      "title": "Knowledge Enhanced Graph Neural Networks for Explainable Recommendation",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge-enhanced GNN for explainable recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3173955760",
+      "title": "Knowledge-aware Coupled Graph Neural Network for Social Recommendation",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "recommendation",
+        "social_networks"
+      ],
+      "confidence": 0.9,
+      "evidence": "Knowledge-aware coupled GNN for social recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3135078004",
+      "title": "Graph neural network with knowledge graph",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "GNN with knowledge graph for link prediction.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3129998940",
+      "title": "Mixed-Curvature Multi-Relational Graph Neural Network for Knowledge Graph Completion",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Mixed-curvature multi-relational GNN for KG completion.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4287815536",
+      "title": "Toward Subgraph-Guided Knowledge Graph Question Generation With Graph Neural Networks",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Subgraph-guided KG question generation with GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2953054275",
+      "title": "Cross-lingual Knowledge Graph Alignment via Graph Matching Neural Network",
+      "year": 2019,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Cross-lingual KG alignment via graph matching.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3094736108",
+      "title": "Incorporating symbolic domain knowledge into graph neural networks",
+      "year": 2021,
+      "split": "val",
+      "labels": [
+        "graph_learning"
+      ],
+      "confidence": 0.55,
+      "evidence": "Incorporating symbolic domain knowledge into GNNs (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4402624074",
+      "title": "Decoupled semantic graph neural network for knowledge graph embedding",
+      "year": 2024,
+      "split": "test",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.9,
+      "evidence": "Decoupled semantic GNN for KG embedding (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4282970521",
+      "title": "FreeKD: Free-direction Knowledge Distillation for Graph Neural Networks",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Free-direction knowledge distillation for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7133211472",
+      "title": "Geometric Knowledge Distillation: Topology Compression for Graph Neural Networks",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Geometric knowledge distillation for GNN topology compression.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4382239191",
+      "title": "Boosting Graph Neural Networks via Adaptive Knowledge Distillation",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Adaptive knowledge distillation to boost GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3211774129",
+      "title": "Time-aware Graph Neural Network for Entity Alignment between Temporal Knowledge Graphs",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Time-aware GNN for entity alignment between temporal KGs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3048190546",
+      "title": "Knowledge-Enhanced Graph Neural Networks for Sequential Recommendation",
+      "year": 2020,
+      "split": "val",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge-enhanced GNN for sequential recommendation.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7133233465",
+      "title": "Knowledge Distillation Improves Graph Structure Augmentation for Graph Neural Networks",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Knowledge distillation for graph-structure augmentation (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W822806878",
+      "title": "Leveraging Deep Neural Networks and Knowledge Graphs for Entity Disambiguation",
+      "year": 2015,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction"
+      ],
+      "confidence": 0.9,
+      "evidence": "Entity disambiguation with deep networks and knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7094305710",
+      "title": "Knowledge Enhanced Graph Neural Networks",
+      "year": 2023,
+      "split": "test",
+      "labels": [
+        "kg_embedding_completion",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Knowledge-enhanced GNN framework for graph completion.",
+      "flags": [
+        "cross_split_near_duplicate",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W4378345070"
+      ],
+      "near_duplicate_group": "kegnn",
+      "notes": "near-duplicate group 'kegnn'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W4281560842",
+      "title": "Compressing Deep Graph Neural Networks via Adversarial Knowledge Distillation",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Adversarial knowledge distillation for deep GNN compression.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4362633513",
+      "title": "Predicting the Silent Majority on Graphs: Knowledge Transferable Graph Neural Network",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "graph_learning",
+        "social_networks"
+      ],
+      "confidence": 0.9,
+      "evidence": "Knowledge-transferable GNN for predicting silent users on social graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4393183879",
+      "title": "Cardinality Estimation over Knowledge Graphs with Embeddings and Graph Neural Networks",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Cardinality estimation over KGs with embeddings and GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2672952450",
+      "title": "Knowledge Base Completion with Out-of-Knowledge-Base Entities: A Graph Neural Network Approach",
+      "year": 2018,
+      "split": "val",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Knowledge base completion for out-of-KB entities with GNNs.",
+      "flags": [
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W2963406064"
+      ],
+      "near_duplicate_group": "kbc-ookb",
+      "notes": "near-duplicate group 'kbc-ookb'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W4297099979",
+      "title": "Graph Neural Network-based Android Malware Classification with Jumping Knowledge",
+      "year": 2022,
+      "split": "val",
+      "labels": [
+        "cybersecurity_privacy",
+        "graph_learning"
+      ],
+      "confidence": 0.95,
+      "evidence": "GNN-based Android malware classification.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4386914148",
+      "title": "Online adversarial knowledge distillation for graph neural networks",
+      "year": 2023,
+      "split": "test",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Online adversarial knowledge distillation for GNNs (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3155519576",
+      "title": "Node Co-occurrence based Graph Neural Networks for Knowledge Graph Link Prediction",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Node co-occurrence GNN for KG link prediction.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3034343031",
+      "title": "SeMi: A SEmantic Modeling machIne to build Knowledge Graphs with graph neural networks",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "kg_reasoning_alignment",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Semantic modeling machine for building KGs with GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4365393360",
+      "title": "RELIANT: Fair Knowledge Distillation for Graph Neural Networks",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Fair knowledge distillation for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4378345070",
+      "title": "Knowledge Enhanced Graph Neural Networks for Graph Completion",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Knowledge-enhanced GNN framework for graph completion.",
+      "flags": [
+        "cross_split_near_duplicate",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W7094305710"
+      ],
+      "near_duplicate_group": "kegnn",
+      "notes": "near-duplicate group 'kegnn'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W4408633613",
+      "title": "Logical Expressiveness of Graph Neural Networks on Knowledge Graphs",
+      "year": 2025,
+      "split": "train",
+      "labels": [
+        "graph_learning"
+      ],
+      "confidence": 0.95,
+      "evidence": "Logical expressiveness of GNNs on knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4313529495",
+      "title": "Maintenance planning recommendation of complex industrial equipment based on knowledge graph and graph neural network",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "industrial_energy",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.85,
+      "evidence": "Maintenance-planning recommendation with KG and GNN (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4394828208",
+      "title": "Robust Knowledge Adaptation for Dynamic Graph Neural Networks",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "graph_learning"
+      ],
+      "confidence": 0.95,
+      "evidence": "Robust knowledge adaptation for dynamic GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4379280483",
+      "title": "Two-View Graph Neural Networks for Knowledge Graph Completion",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.9,
+      "evidence": "Two-view GNNs for KG completion (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4401288821",
+      "title": "Advancing Cybersecurity: Graph Neural Networks in Threat Intelligence Knowledge Graphs",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "cybersecurity_privacy",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "GNNs on threat-intelligence knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2605089588",
+      "title": "Neural Network-based Question Answering over Knowledge Graphs on Word and Character Level",
+      "year": 2017,
+      "split": "train",
+      "labels": [
+        "nlp_information_extraction",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.95,
+      "evidence": "Neural question answering over knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W2903458990",
+      "title": "Interpretable Graph Convolutional Neural Networks for Inference on Noisy Knowledge Graphs",
+      "year": 2018,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion",
+        "biomedical_drug_discovery"
+      ],
+      "confidence": 0.85,
+      "evidence": "Interpretable GCNNs for inference on noisy biomedical KGs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4205814501",
+      "title": "Cybersecurity Knowledge Graph Improvement with Graph Neural Networks",
+      "year": 2021,
+      "split": "train",
+      "labels": [
+        "cybersecurity_privacy",
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.9,
+      "evidence": "GNNs for improving cybersecurity knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4380303551",
+      "title": "Graph Neural Networks With Multiple Prior Knowledge for Multi-Omics Data Analysis",
+      "year": 2023,
+      "split": "train",
+      "labels": [
+        "biomedical_drug_discovery",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Multi-omics analysis with multiple prior-knowledge GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3009888059",
+      "title": "Demonstration of Fault Localization in Optical Networks Based on Knowledge Graph and Graph Neural Network",
+      "year": 2020,
+      "split": "val",
+      "labels": [
+        "industrial_energy",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Fault localization in optical networks with KG and GNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4399665288",
+      "title": "Recommendation Based on Knowledge Graph and Graph Neural Network",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Recommendation based on KG and GNN (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3094433718",
+      "title": "CGNet: A graph-knowledge embedded convolutional neural network for detection of pneumonia",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "clinical_healthcare",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Graph-knowledge CNN for pneumonia detection (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4200004272",
+      "title": "Graph-based knowledge tracing: Modeling student proficiency using graph neural networks",
+      "year": 2021,
+      "split": "test",
+      "labels": [
+        "education_analytics",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Graph-based knowledge tracing with a GNN.",
+      "flags": [
+        "cross_split_near_duplicate",
+        "near_duplicate"
+      ],
+      "related_ids": [
+        "https://openalex.org/W2980472839"
+      ],
+      "near_duplicate_group": "graph-knowledge-tracing",
+      "notes": "near-duplicate group 'graph-knowledge-tracing'; same work/version family"
+    },
+    {
+      "id": "https://openalex.org/W4366380925",
+      "title": "Graph Neural Network in Knowledge Graph aided Recommender Systems",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "recommendation"
+      ],
+      "confidence": 0.9,
+      "evidence": "Review of GNNs in KG-aided recommender systems.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3007845852",
+      "title": "PM2.5-GNN: A Domain Knowledge Enhanced Graph Neural Network For PM2.5 Forecasting",
+      "year": 2020,
+      "split": "train",
+      "labels": [
+        "environment_mobility",
+        "graph_learning"
+      ],
+      "confidence": 0.95,
+      "evidence": "Domain-knowledge GNN for PM2.5 forecasting.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4401946440",
+      "title": "A review of graph neural networks and pretrained language models for knowledge graph reasoning",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.9,
+      "evidence": "Review of GNNs and pretrained language models for KG reasoning (title only).",
+      "flags": [
+        "missing_abstract"
+      ],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7131780774",
+      "title": "Hyperbolic Graph Neural Network for Temporal Knowledge Graph Completion",
+      "year": 2024,
+      "split": "train",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.95,
+      "evidence": "Hyperbolic GNN for temporal KG completion.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4224315966",
+      "title": "Data-Free Adversarial Knowledge Distillation for Graph Neural Networks",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "knowledge_distillation"
+      ],
+      "confidence": 0.95,
+      "evidence": "Data-free adversarial knowledge distillation for GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4383879186",
+      "title": "GRAPH NEURAL NETWORKS FOR LINK PREDICTION IN DYNAMIC KNOWLEDGE GRAPHS",
+      "year": 2023,
+      "split": "test",
+      "labels": [
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.9,
+      "evidence": "GNNs for link prediction in dynamic knowledge graphs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4385486097",
+      "title": "Multivariate Knowledge Tracking Based on Graph Neural Network in ASSISTments",
+      "year": 2023,
+      "split": "test",
+      "labels": [
+        "education_analytics",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Multivariate knowledge tracking with a spatial-temporal GNN.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W4313011309",
+      "title": "A REVIEW OF KNOWLEDGE GRAPH AND GRAPH NEURAL NETWORK APPLICATION",
+      "year": 2022,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "graph_learning"
+      ],
+      "confidence": 0.9,
+      "evidence": "Review of knowledge graph and GNN applications.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W3128120479",
+      "title": "Introduction to neural network‐based question answering over knowledge graphs",
+      "year": 2021,
+      "split": "val",
+      "labels": [
+        "survey_review",
+        "nlp_information_extraction",
+        "kg_reasoning_alignment"
+      ],
+      "confidence": 0.95,
+      "evidence": "Introduction to neural KG question answering.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    },
+    {
+      "id": "https://openalex.org/W7162203912",
+      "title": "Knowledge Graphs Meet Graph Neural Networks: A Comprehensive Survey",
+      "year": 2026,
+      "split": "train",
+      "labels": [
+        "survey_review",
+        "kg_embedding_completion"
+      ],
+      "confidence": 0.9,
+      "evidence": "Survey of knowledge graphs and GNNs.",
+      "flags": [],
+      "related_ids": [],
+      "near_duplicate_group": null,
+      "notes": null
+    }
+  ]
+}

@@ -17,6 +17,7 @@ AE_Arch_Engine/
 │   ├── README.md                   # Документация по сборке и API
 │   ├── TRAINING.md                 # Обучаемый контур и предметные метрики
 │   ├── LABELING.md                 # Правила и цикл ручной разметки корпуса
+│   ├── LABELING_SCIENCE.md         # Независимая разметка научных записей
 │   ├── ACCURACY.md                 # Измеренные варианты повышения точности
 │   └── adr/                        # Architecture Decision Records (обоснование решений)
 ├── include/                        # Публичные заголовки (устанавливаются в <prefix>/include)

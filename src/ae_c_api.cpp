@@ -3,8 +3,69 @@
 #include "engine_pipeline.hpp"
 
 #include <algorithm>
+#include <iomanip>
 #include <memory>
+#include <sstream>
 #include <string>
+
+namespace {
+
+void append_values(std::ostringstream& out, const std::vector<float>& values) {
+    out << '[';
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (i != 0) out << ',';
+        out << values[i];
+    }
+    out << ']';
+}
+
+// Serialises the request-local trace without breaking the fixed C ABI. The
+// caller parses JSON; no pointer into C++ state escapes the handle.
+std::string wave_trace_json(const ae::mind::WaveTrace& trace) {
+    std::ostringstream out;
+    out << std::setprecision(9);
+    out << "{\"enabled\":" << (trace.enabled ? "true" : "false")
+        << ",\"node_count\":" << trace.node_count
+        << ",\"vector_dimension\":" << trace.vector_dimension
+        << ",\"ticks\":[";
+    for (std::size_t tick = 0; tick < trace.ticks.size(); ++tick) {
+        const auto& item = trace.ticks[tick];
+        if (tick != 0) out << ',';
+        out << "{\"temperature\":" << item.temperature
+            << ",\"active_nodes\":" << item.active_nodes
+            << ",\"mean_abs_state\":" << item.mean_abs_state
+            << ",\"node_values\":";
+        append_values(out, item.node_values);
+        out << ",\"context\":";
+        append_values(out, item.context);
+        out << ",\"edges\":[";
+        for (std::size_t edge = 0; edge < item.edges.size(); ++edge) {
+            const auto& entry = item.edges[edge];
+            if (edge != 0) out << ',';
+            out << "{\"source\":" << entry.source
+                << ",\"destination\":" << entry.destination
+                << ",\"weight\":" << entry.weight
+                << ",\"activity\":" << entry.activity
+                << ",\"feedback\":" << (entry.feedback ? "true" : "false")
+                << '}';
+        }
+        out << "]}";
+    }
+    out << "],\"final_node_values\":";
+    append_values(out, trace.final_node_values);
+    out << ",\"final_context\":";
+    append_values(out, trace.final_context);
+    const auto& command = trace.context_command;
+    out << ",\"context_command\":{\"requested_root\":" << command.requested_root
+        << ",\"spawn_parent\":" << command.spawn_parent
+        << ",\"spawn_strength\":" << command.spawn_strength
+        << ",\"graph_shift\":" << command.graph_shift
+        << ",\"confidence\":" << command.confidence
+        << "}}";
+    return out.str();
+}
+
+} // namespace
 
 struct AEEngineHandle {
     std::unique_ptr<ae::mind::AEEnginePipeline> pipeline;
@@ -12,6 +73,7 @@ struct AEEngineHandle {
     std::string last_trace;
     std::string last_nl;
     std::string last_nl_feedback;
+    std::string last_wave_trace;
 };
 
 // ADR-0011: docs/adr/0011-c-abi-and-python-bindings.md
@@ -60,6 +122,7 @@ int32_t ae_engine_infer(AEEngineHandle* handle,
     handle->last_trace = res.ast.explainable_trace;
     handle->last_nl = res.natural_language.text;
     handle->last_nl_feedback = res.natural_language.feedback;
+    handle->last_wave_trace = wave_trace_json(res.wave_trace);
 
     if (out_metrics) {
         out_metrics->morpheme_mask = res.morpheme_mask;
@@ -112,6 +175,12 @@ const char* ae_engine_get_last_nl(const AEEngineHandle* handle) {
 const char* ae_engine_get_last_nl_feedback(const AEEngineHandle* handle) {
     if (!handle) return "";
     return handle->last_nl_feedback.c_str();
+}
+
+// ADR-0015: docs/adr/0015-wave-context-control.md
+const char* ae_engine_get_last_wave_trace(const AEEngineHandle* handle) {
+    if (!handle) return "";
+    return handle->last_wave_trace.c_str();
 }
 
 } // extern "C"

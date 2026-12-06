@@ -2,6 +2,7 @@
 #include "engine_pipeline.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <future>
 #include <random>
 
@@ -25,6 +26,39 @@ std::size_t count_words(std::string_view text) noexcept {
         inside = word;
     }
     return words;
+}
+
+// Captures the state that WaveNeuralCore leaves behind after one tick. The
+// per-edge `activity` is the same product the tick added to the destination
+// pending buffer: source state * edge weight * tick temperature.
+void capture_wave_tick(const WaveNeuralCore& wave, std::size_t active,
+                       std::size_t reader, WaveTraceTick& tick) {
+    const std::size_t nodes = wave.neuron_count();
+    tick.node_values.resize(nodes);
+    float absolute_sum = 0.0F;
+    for (std::size_t node = 0; node < nodes; ++node) {
+        const float value = wave.value_data(node)[0];
+        tick.node_values[node] = value;
+        absolute_sum += std::abs(value);
+    }
+    tick.mean_abs_state =
+        nodes == 0 ? 0.0F : absolute_sum / static_cast<float>(nodes);
+    tick.active_nodes = static_cast<int>(active);
+    tick.temperature = wave.temperature();
+    tick.context = wave.context(reader);
+
+    tick.edges.clear();
+    for (std::size_t source = 0; source < nodes; ++source) {
+        const float source_value = tick.node_values[source];
+        for (const auto& edge : wave.outgoing_edges(source)) {
+            tick.edges.push_back(WaveEdgeTrace{
+                static_cast<int>(source),
+                static_cast<int>(edge.destination),
+                edge.weight,
+                source_value * edge.weight * tick.temperature,
+                edge.feedback});
+        }
+    }
 }
 
 } // namespace
@@ -223,7 +257,25 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
         }
     }
     wave.inject(0, {signals.intent[0]});
-    for (int tick = 0; tick < 3; ++tick) (void)wave.step();
+
+    WaveTrace trace;
+    trace.enabled = true;
+    trace.node_count = static_cast<int>(wave.neuron_count());
+    trace.vector_dimension = static_cast<int>(wave.vector_dimension());
+    trace.ticks.reserve(3);
+    for (int tick = 0; tick < 3; ++tick) {
+        const std::size_t active = wave.step();
+        WaveTraceTick captured;
+        capture_wave_tick(wave, active, static_cast<std::size_t>(sink_node_),
+                          captured);
+        trace.ticks.push_back(std::move(captured));
+    }
+    if (!trace.ticks.empty()) {
+        trace.final_node_values = trace.ticks.back().node_values;
+        trace.final_context = trace.ticks.back().context;
+    }
+    trace.context_command = wave.context_command();
+    signals.wave_trace = std::move(trace);
     signals.wave_temperature = wave.temperature();
     if (wave_context_control_) {
         const auto command = wave.context_command();
@@ -354,6 +406,7 @@ InferenceResult AEEnginePipeline::infer(std::string_view query,
     res.max_flow = signals.max_flow;
     res.path_bottleneck = signals.path_bottleneck;
     res.wave_temperature = signals.wave_temperature;
+    res.wave_trace = std::move(signals.wave_trace);
     res.optimal_path = std::move(signals.optimal_path);
     res.latency_us = signals.latency_us;
 

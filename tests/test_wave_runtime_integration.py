@@ -22,4 +22,10 @@ def test_runtime_checkpoint_and_transactional_rejection(tmp_path):
     assert pipeline.infer("граф знаний", -1, False).wave_temperature == 0.0
     pipeline.clear_wave_trainer()
     assert not pipeline.has_wave_trainer()
-    assert pipeline.infer("граф знаний", -1, False).wave_temperature != 0.0
+    result = pipeline.infer("граф знаний", -1, False)
+    assert result.wave_temperature != 0.0
+    assert result.wave_trace.enabled
+    assert len(result.wave_trace.ticks) == 3
+    assert result.wave_trace.node_count == 64
+    assert result.wave_trace.ticks[0].edges
+    assert result.wave_trace.context_command.requested_root >= 0

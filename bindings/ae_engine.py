@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import ctypes
 from dataclasses import dataclass
+import json
 import pathlib
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 
 class _CAEInferenceMetrics(ctypes.Structure):
@@ -54,6 +55,7 @@ class AEInferenceOutput:
     path_bottleneck: int
     optimal_path: List[int]
     latency_us: float
+    wave_trace: Dict[str, Any]
     time_ray: TimeRayMetrics
     estimated_tokens: int
     ast_prompt: str
@@ -138,6 +140,11 @@ class AEArchEngine:
         self._lib.ae_engine_get_last_nl.restype = ctypes.c_char_p
         self._lib.ae_engine_get_last_nl_feedback.argtypes = [ctypes.c_void_p]
         self._lib.ae_engine_get_last_nl_feedback.restype = ctypes.c_char_p
+        # Optional: keep the SDK usable with an older libae_mind1.so.
+        self._has_wave_trace = hasattr(self._lib, "ae_engine_get_last_wave_trace")
+        if self._has_wave_trace:
+            self._lib.ae_engine_get_last_wave_trace.argtypes = [ctypes.c_void_p]
+            self._lib.ae_engine_get_last_wave_trace.restype = ctypes.c_char_p
 
     def add_morpheme(
         self,
@@ -176,7 +183,13 @@ class AEArchEngine:
         trace_bytes = self._lib.ae_engine_get_last_trace(self._handle)
         nl_bytes = self._lib.ae_engine_get_last_nl(self._handle)
         nl_feedback_bytes = self._lib.ae_engine_get_last_nl_feedback(self._handle)
+        trace_json_bytes = (self._lib.ae_engine_get_last_wave_trace(self._handle)
+                            if self._has_wave_trace else None)
         path = [int(metrics.path_nodes[i]) for i in range(metrics.path_length)]
+        if trace_json_bytes:
+            wave_trace = json.loads(trace_json_bytes.decode("utf-8", errors="replace"))
+        else:
+            wave_trace = {"enabled": False, "ticks": []}
 
         return AEInferenceOutput(
             query=query,
@@ -188,6 +201,7 @@ class AEArchEngine:
             path_bottleneck=int(metrics.path_bottleneck),
             optimal_path=path,
             latency_us=float(metrics.latency_us),
+            wave_trace=wave_trace,
             time_ray=TimeRayMetrics(
                 forward_cascade_score=float(metrics.forward_cascade_score),
                 backward_consistency_score=float(metrics.backward_consistency_score),
