@@ -1,36 +1,193 @@
-# AE Arch Engine (`AE::mind_v1.1_Stable`)
+# AE Arch Engine
 
-Модульный C++23 проект вычислительного ядра: CMake/Make, C ABI (`libae_mind1.so`),
-Python-обвязка (`ctypes` + `pybind11`) и обучаемый графовый контур поверх
-алгоритмов ядра.
+Модульное вычислительное ядро на C++23 с единым pipeline, C ABI, Python-обвязкой и экспериментальным обучаемым волновым графом.
 
-Автор концепции и архитектуры: **Фирстов Андрей Александрович (ИУ5 МГТУ им. Н.Э. Баумана)**.
+Проект сочетает алгоритмические модули (морфемный анализ, графы, RAG, декодирование и AST) с фиксированной нейронной топологией для экспериментов с временной динамикой сигналов.
 
-## Документация
+> Текущий wave-контур — исследовательский прототип. Он не заменяет алгоритмы ядра и не является готовой production-моделью.
 
-- [docs/README.md](docs/README.md) — сборка, структура проекта, API и Python-обвязка.
-- [docs/TRAINING.md](docs/TRAINING.md) — признаки из алгоритмов, датасет, обучение,
-  предметные метрики и HIP-проверка Vega 7.
-- [docs/LABELING.md](docs/LABELING.md) — правила и цикл ручной разметки
-  корпуса текстовых кластеров.
-- [docs/LABELING_SCIENCE.md](docs/LABELING_SCIENCE.md) — независимая
-  разметка научных title/abstract, near-duplicate аудит и сравнение
-  runtime-признаков с majority/lexical baseline.
-- [docs/ACCURACY.md](docs/ACCURACY.md) — измеренные варианты повышения
-  точности классификатора и рекомендации по приоритету.
-- [docs/adr/README.md](docs/adr/README.md) — Architecture Decision Records:
-  обоснование каждого алгоритма и технического решения.
+## С чего начать
+
+| Если нужно | Смотреть |
+|---|---|
+| Быстро собрать проект | раздел [Быстрый старт](#быстрый-старт) |
+| Понять структуру | [Структура репозитория](#структура-репозитория) |
+| Использовать обычный runtime | `include/engine_pipeline.hpp`, `src/engine_pipeline.cpp` |
+| Использовать C ABI | `include/ae_c_api.h`, `src/ae_c_api.cpp` |
+| Использовать Python SDK | `bindings/ae_engine.py` |
+| Обучать wave-граф | `include/wave_trainer.hpp`, `training/wave_wrapper.py` |
+| Понять динамику производных | `docs/WAVE_RUNTIME.md`, `docs/adr/0019-native-wave-training.md` |
+| Запустить эксперимент обучаемости | `training/experiment_derivative_learning.py` |
+| Посмотреть результаты эксперимента | `docs/derivative_learning_experiment.md` |
+| Проверить интеграцию | `tests/` и [Тесты](#тесты) |
+| Найти архитектурные решения | `docs/adr/README.md` |
 
 ## Быстрый старт
 
+### CMake
+
 ```bash
-cmake -S . -B build -DAE_BUILD_PYBIND11=ON -DAE_ENABLE_HIP_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j$(nproc)
+cmake -S . -B build \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DAE_BUILD_PYBIND11=ON
+cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
 ```
 
-Vega 7 (`gfx90c`, XNACK enabled):
+`AE_BUILD_PYBIND11=ON` нужен для Python-модуля `ae_mind_pybind`. Если нужен только C++ core и C ABI, этот флаг можно убрать.
+
+### Make
 
 ```bash
-HSA_OVERRIDE_GFX_VERSION=9.0.0 python3 -m training.ae_graph_hip --target gfx900
+make all
+make test
+make bench
 ```
+
+### Python-тесты
+
+После сборки с pybind11:
+
+```bash
+PYTHONPATH=build pytest -q
+```
+
+Точный путь к расширению может отличаться в зависимости от конфигурации CMake.
+
+## Что находится в проекте
+
+```text
+AE_Arch_Engine/
+├── include/                 # публичные C++ заголовки
+├── src/                     # реализации ядра и pipeline
+├── bindings/                # ctypes/pybind11/SLM-интеграция
+├── training/                # подготовка данных и обучение
+├── tests/                   # C++ и Python тесты
+├── docs/                    # руководства и архитектурные решения
+├── data/                    # датасеты и наблюдения
+├── checkpoints/             # сохранённые экспериментальные модели
+├── reports/                # результаты экспериментов
+├── CMakeLists.txt           # основная сборка
+└── Makefile                 # короткие цели сборки
+```
+
+### Основные C++ модули
+
+- `include/engine_pipeline.hpp` — высокоуровневый `AEEnginePipeline`, объединяющий стадии обработки запроса.
+- `include/ae_c_api.h` — стабильный C ABI для `ctypes`, Rust, Go и других FFI.
+- `include/taylor_intent_kernel.hpp` — Taylor-Intent Kernel.
+- `include/morphemic_trie.hpp` — Morphemic Patricia Trie и семантические маски.
+- `include/mega_rag_centroid.hpp` — RAG-индекс и центроидная декомпозиция.
+- `include/thought_graph.hpp` — граф мыслей, MST/LCA и reroot.
+- `include/dinitz_decoder.hpp` — декодирование через max-flow Диница.
+- `include/time_ray_ast.hpp` — Time-Ray и верифицированный AST.
+- `include/natural_language_output.hpp` — генерация и обратный разбор естественного языка.
+- `include/lang/` — интерфейсы русскоязычного, англоязычного и программного парсеров.
+
+## Волновой обучаемый контур
+
+Главные точки входа:
+
+- `include/wave_neural_core.hpp` — runtime-нейроны, состояния, распространение по рёбрам и ограничения производных.
+- `include/wave_trainer.hpp` — фиксированная топология, forward, BPTT и SGD.
+- `bindings/pybind_module.cpp` — Python API `ae_mind_pybind.WaveTrainer`.
+- `training/wave_wrapper.py` — Python-обёртка обучения.
+- `training/native_wave_checkpoint.py` — versioned JSON checkpoint.
+- `training/wave_runtime.py` — создание и загрузка checkpoint в pipeline.
+- `docs/WAVE_RUNTIME.md` — практическое руководство и FAQ.
+- `docs/adr/0019-native-wave-training.md` — математическое и архитектурное описание.
+
+### Формула временной динамики
+
+Для сырого выхода нейрона `a_t = f(g(sum_t))` используется:
+
+```text
+x_t = a_t
+      - d1 * (a_(t-1) - a_(t-2))
+      - d2 * (a_(t-1) - 2*a_(t-2) + a_(t-3))
+```
+
+`d1` и `d2` — обучаемые коэффициенты каждого нейрона. Они участвуют в BPTT и обновляются SGD. Начальная история равна нулю, `reset()` очищает её.
+
+Параметры `first_derivative_limit` и `second_derivative_limit` ограничивают конечные разности уже полученного сигнала. Это фиксированные гиперпараметры: SGD их не обновляет.
+
+Эта модель описывает дискретную временную динамику графа. Это не полное физическое волновое уравнение: пространственный лапласиан отсутствует, а пространственное распространение задаётся рёбрами графа.
+
+### Минимальный Python-пример
+
+```python
+import ae_mind_pybind as ae
+
+model = ae.WaveTrainer(nodes=2, vector_dimension=1)
+model.derivative_coefficients = [0.0, 0.0]
+model.second_derivative_coefficients = [0.0, 0.0]
+model.first_derivative_limit = 0.0
+model.second_derivative_limit = 0.0
+sequence = [[0.2, 0.0], [0.4, 0.0], [0.1, 0.0]]
+target = [0.25, 0.0]
+
+for _ in range(100):
+    model.train_step(sequence, target, learning_rate=1e-3, max_norm=1.0)
+```
+
+`sequence` — список входных векторов по тактам, `target` — целевое конечное состояние. Для переноса обученной модели в runtime используется `load_into_pipeline()` из `training.wave_runtime`.
+
+## Эксперимент обучаемости
+
+В репозитории есть отдельный synthetic teacher/student эксперимент:
+
+```bash
+python3 -m py_compile training/experiment_derivative_learning.py
+PYTHONPATH=build python3 training/experiment_derivative_learning.py \
+  --epochs 80 \
+  --output reports/derivative_learning_results.json
+```
+
+Он сравнивает baseline с нулевыми `d1/d2` и модель, обучающую оба коэффициента, на раздельных train/validation последовательностях. Методика, результаты и ограничения находятся в `docs/derivative_learning_experiment.md`.
+
+## Тесты
+
+Основная проверка C++:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+В `tests/` есть отдельные проверки:
+
+- `test_wave_trainer.cpp` — forward, BPTT, конечные разности и временная динамика;
+- `test_wave_parameter_transfer.cpp` — перенос trainer → runtime;
+- `test_wave_runtime_integration.py` — интеграция с pipeline;
+- `test_native_wave_checkpoint.py` — checkpoint и совместимость версий;
+- `test_wave_*.cpp` — активации, осцилляции, пластичность и архитектура;
+- `test_ae_core.cpp` и Python-тесты — базовое ядро и bindings.
+
+Перед сравнением качества wave-моделей проверяйте независимую validation/test выборку. Сам факт снижения train loss или успешной загрузки checkpoint не доказывает полезность модели.
+
+## Документация
+
+- `docs/README.md` — расширенное описание C++ API, структуры и benchmark.
+- `docs/WAVE_RUNTIME.md` — точки входа, запуск wave runtime и частые вопросы.
+- `docs/TRAINING.md` — признаки, датасеты, обучение и предметные метрики.
+- `docs/derivative_learning_experiment.md` — эксперимент обучаемости временных производных.
+- `docs/LABELING.md` — ручная разметка корпусов.
+- `docs/LABELING_SCIENCE.md` — научный корпус и аудит разметки.
+- `docs/ACCURACY.md` — измерения точности и рекомендации.
+- `docs/adr/README.md` — индекс Architecture Decision Records.
+
+## HIP / Vega 7
+
+Для проверки HIP-контура на Vega 7 (`gfx90c`, XNACK enabled):
+
+```bash
+HSA_OVERRIDE_GFX_VERSION=9.0.0 \
+python3 -m training.ae_graph_hip --target gfx900
+```
+
+## Ограничения и статус
+
+- WaveTrainer обучает фиксированную топологию; динамическая перестройка графа не является частью одного forward/backward прохода.
+- Online-коррекция и feedback при активном обучаемом checkpoint отключены.
+- Производные дискретны и используют единичный шаг времени.
+- Большие `d1/d2` и слишком жёсткие лимиты могут вызвать нестабильные колебания или обнуление градиента на clamp-границе.
+- Архитектурные и экспериментальные утверждения нужно подтверждать независимыми измерениями.

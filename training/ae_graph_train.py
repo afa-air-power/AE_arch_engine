@@ -9,6 +9,8 @@ edge/node features rather than discarded by the learned model.
 ADR: docs/adr/0012-trainable-graph-contour.md
 """
 
+
+
 from __future__ import annotations
 
 import argparse

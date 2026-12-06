@@ -39,6 +39,9 @@ public:
         // Mean per-neuron change at which the transfer changes direction.
         Scalar oscillation_threshold = 0.001F;
         Scalar damping = 1.0F;
+        // Per-component finite differences per tick; zero disables a limit.
+        Scalar first_derivative_limit = 0.0F;
+        Scalar second_derivative_limit = 0.0F;
     };
 
     struct Activation {
@@ -118,6 +121,8 @@ public:
     struct ParameterSnapshot {
         std::size_t vector_dimension = 0;
         std::vector<Activation> activations;
+        std::vector<Scalar> derivative_coefficients;
+        std::vector<Scalar> second_derivative_coefficients;
         std::vector<std::vector<EdgeParameter>> outgoing;
     };
 
@@ -134,6 +139,8 @@ public:
                    std::size_t worker_count = 0)
         : dimension_(vector_dimension),
           activations_(neuron_count, default_activation),
+          derivative_coefficients_(neuron_count, 0.0F),
+          second_derivative_coefficients_(neuron_count, 0.0F),
           roles_(neuron_count, NodeRole::STANDARD),
           context_gains_(neuron_count, 1.0F),
           state_(neuron_count * vector_dimension, 0.0F),
@@ -157,7 +164,10 @@ public:
 
     [[nodiscard]] const GlobalParameters& parameters() const noexcept { return parameters_; }
 
-    void set_parameters(GlobalParameters parameters) noexcept {
+    void set_parameters(GlobalParameters parameters) {
+        if (!std::isfinite(parameters.first_derivative_limit) || parameters.first_derivative_limit < 0 ||
+            !std::isfinite(parameters.second_derivative_limit) || parameters.second_derivative_limit < 0)
+            throw std::invalid_argument("invalid derivative limit");
         parameters_ = parameters;
     }
 
@@ -173,6 +183,27 @@ public:
     [[nodiscard]] const Activation& activation(std::size_t neuron) const {
         check_node(neuron);
         return activations_[neuron];
+    }
+
+    // Setters, getters and snapshots expose raw parameters, not their tanh.
+    void set_derivative_coefficient(std::size_t neuron, Scalar value) {
+        check_node(neuron);
+        if (!std::isfinite(value)) throw std::invalid_argument("invalid derivative coefficient");
+        derivative_coefficients_[neuron] = value;
+    }
+    [[nodiscard]] Scalar derivative_coefficient(std::size_t neuron) const {
+        check_node(neuron);
+        return derivative_coefficients_[neuron];
+    }
+
+    void set_second_derivative_coefficient(std::size_t neuron, Scalar value) {
+        check_node(neuron);
+        if (!std::isfinite(value)) throw std::invalid_argument("invalid derivative coefficient");
+        second_derivative_coefficients_[neuron] = value;
+    }
+    [[nodiscard]] Scalar second_derivative_coefficient(std::size_t neuron) const {
+        check_node(neuron);
+        return second_derivative_coefficients_[neuron];
     }
 
     void set_node_role(std::size_t neuron, NodeRole role, Scalar context_gain = 1.0F) {
@@ -209,6 +240,8 @@ public:
         ParameterSnapshot snapshot;
         snapshot.vector_dimension = dimension_;
         snapshot.activations = activations_;
+        snapshot.derivative_coefficients = derivative_coefficients_;
+        snapshot.second_derivative_coefficients = second_derivative_coefficients_;
         snapshot.outgoing.resize(outgoing_.size());
         for (std::size_t source = 0; source < outgoing_.size(); ++source) {
             snapshot.outgoing[source].reserve(outgoing_[source].size());
@@ -224,9 +257,15 @@ public:
     void validate_parameters(const ParameterSnapshot& snapshot) const {
         if (snapshot.vector_dimension != dimension_ ||
             snapshot.activations.size() != neuron_count() ||
+            (!snapshot.derivative_coefficients.empty() && snapshot.derivative_coefficients.size() != neuron_count()) ||
+            (!snapshot.second_derivative_coefficients.empty() && snapshot.second_derivative_coefficients.size() != neuron_count()) ||
             snapshot.outgoing.size() != neuron_count()) {
             throw std::invalid_argument("parameter topology or dimension mismatch");
         }
+        for (Scalar d : snapshot.derivative_coefficients)
+            if (!std::isfinite(d)) throw std::invalid_argument("invalid derivative coefficient");
+        for (Scalar d : snapshot.second_derivative_coefficients)
+            if (!std::isfinite(d)) throw std::invalid_argument("invalid derivative coefficient");
         for (const Activation& activation : snapshot.activations) {
             if (static_cast<unsigned>(activation.kind) >
                 static_cast<unsigned>(Activation::Kind::SOFT_SIGN)) {
@@ -263,6 +302,8 @@ public:
         validate_parameters(snapshot);
         for (std::size_t node = 0; node < neuron_count(); ++node)
             activations_[node] = snapshot.activations[node];
+        derivative_coefficients_ = snapshot.derivative_coefficients.empty() ? std::vector<Scalar>(neuron_count(), 0.0F) : snapshot.derivative_coefficients;
+        second_derivative_coefficients_ = snapshot.second_derivative_coefficients.empty() ? std::vector<Scalar>(neuron_count(), 0.0F) : snapshot.second_derivative_coefficients;
         for (std::size_t source = 0; source < neuron_count(); ++source) {
             for (std::size_t i = 0; i < outgoing_[source].size(); ++i)
                 outgoing_[source][i].weight = snapshot.outgoing[source][i].weight;
@@ -324,8 +365,23 @@ public:
                         (roles_[source] == NodeRole::CONTEXT_READER
                              ? context_[component] * context_gains_[source] * parameters_.context_gain
                              : 0.0F);
-                    state_scratch_[offset + component] =
-                        activations_[source](input) * parameters_.damping;
+                    const std::size_t i = offset + component;
+                    Scalar raw = activations_[source](input);
+                    Scalar value = (raw - std::tanh(derivative_coefficients_[source]) * (raw_previous_[i] - raw_older_[i]) - std::tanh(second_derivative_coefficients_[source]) * (raw_previous_[i] - 2.0F * raw_older_[i] + raw_oldest_[i])) * parameters_.damping;
+                    raw_oldest_[i] = raw_older_[i];
+                    raw_older_[i] = raw_previous_[i];
+                    raw_previous_[i] = raw;
+                    if (parameters_.first_derivative_limit > 0 || parameters_.second_derivative_limit > 0) {
+                        Scalar delta = value - state_[i];
+                        if (parameters_.second_derivative_limit > 0)
+                            delta = std::clamp(delta, previous_delta_[i] - parameters_.second_derivative_limit,
+                                               previous_delta_[i] + parameters_.second_derivative_limit);
+                        if (parameters_.first_derivative_limit > 0)
+                            delta = std::clamp(delta, -parameters_.first_derivative_limit, parameters_.first_derivative_limit);
+                        value = state_[i] + delta;
+                    }
+                    previous_delta_[i] = value - state_[i];
+                    state_scratch_[i] = value;
                     changed = changed || input != 0.0F;
                 }
                 if (!changed) continue;
@@ -436,6 +492,10 @@ public:
         std::fill(context_.begin(), context_.end(), 0.0F);
         std::fill(next_context_.begin(), next_context_.end(), 0.0F);
         std::fill(previous_state_.begin(), previous_state_.end(), 0.0F);
+        std::fill(previous_delta_.begin(), previous_delta_.end(), 0.0F);
+        std::fill(raw_previous_.begin(), raw_previous_.end(), 0.0F);
+        std::fill(raw_older_.begin(), raw_older_.end(), 0.0F);
+        std::fill(raw_oldest_.begin(), raw_oldest_.end(), 0.0F);
         for (auto& history : oscillation_history_) history.fill(0.0F);
         std::fill(oscillation_history_sums_.begin(), oscillation_history_sums_.end(), 0.0F);
         history_position_ = 0;
@@ -519,6 +579,8 @@ private:
     std::size_t dimension_;
     GlobalParameters parameters_{};
     std::vector<Activation> activations_;
+    std::vector<Scalar> derivative_coefficients_;
+    std::vector<Scalar> second_derivative_coefficients_;
     std::vector<NodeRole> roles_;
     std::vector<Scalar> context_gains_;
     std::vector<Scalar> state_;
@@ -528,6 +590,10 @@ private:
     std::vector<Scalar> context_;
     std::vector<Scalar> next_context_;
     std::vector<Scalar> previous_state_;
+    std::vector<Scalar> raw_previous_ = std::vector<Scalar>(state_.size(), 0.0F);
+    std::vector<Scalar> raw_oldest_ = std::vector<Scalar>(state_.size(), 0.0F);
+    std::vector<Scalar> raw_older_ = std::vector<Scalar>(state_.size(), 0.0F);
+    std::vector<Scalar> previous_delta_ = std::vector<Scalar>(state_.size(), 0.0F);
     std::vector<std::array<Scalar, OSCILLATION_HISTORY_LENGTH>> oscillation_history_;
     std::vector<Scalar> oscillation_history_sums_;
     std::size_t history_position_ = 0;

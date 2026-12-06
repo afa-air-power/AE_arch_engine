@@ -85,6 +85,8 @@ def _without_context(ae, model):
     copy.temperature_gain = model.temperature_gain
     copy.temperature_limit = model.temperature_limit
     copy.damping = model.damping
+    copy.first_derivative_limit = model.first_derivative_limit
+    copy.second_derivative_limit = model.second_derivative_limit
     return copy
 
 

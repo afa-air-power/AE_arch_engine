@@ -40,9 +40,13 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readwrite("activation_kinds", &WaveTrainer::activation_kinds)
         .def_readwrite("roles", &WaveTrainer::roles)
         .def_readwrite("context_gains", &WaveTrainer::context_gains)
+        .def_readwrite("derivative_coefficients", &WaveTrainer::derivative_coefficients)
+        .def_readwrite("second_derivative_coefficients", &WaveTrainer::second_derivative_coefficients)
         .def_readwrite("context_gain", &WaveTrainer::context_gain)
         .def_readwrite("temperature_gain", &WaveTrainer::temperature_gain)
         .def_readwrite("temperature_limit", &WaveTrainer::temperature_limit)
+        .def_readwrite("first_derivative_limit", &WaveTrainer::first_derivative_limit)
+        .def_readwrite("second_derivative_limit", &WaveTrainer::second_derivative_limit)
         .def_readwrite("damping", &WaveTrainer::damping)
         .def("loss", [](const WaveTrainer& trainer, const std::vector<WaveTrainer::Vector>& inputs,
                         const WaveTrainer::Vector& target) {

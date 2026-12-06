@@ -1,0 +1,351 @@
+{
+  "seed": 2025,
+  "epochs": 80,
+  "learning_rate": 0.02,
+  "train_seed": 2025,
+  "val_seed": 2026,
+  "train_samples": 160,
+  "val_samples": 80,
+  "ticks": 8,
+  "first_limit": 0.65,
+  "second_limit": 0.8,
+  "teacher_coefficients": [
+    0.35,
+    -0.18
+  ],
+  "history": [
+    {
+      "epoch": 0,
+      "baseline": {
+        "train": {
+          "loss": 0.007478249073752734,
+          "mse": 0.014956498147505468,
+          "first_limit_rate": 0.0625,
+          "second_limit_rate": 0.21015625,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0035805706392682698,
+          "mse": 0.0071611412785365395,
+          "first_limit_rate": 0.053125,
+          "second_limit_rate": 0.178125,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 0.007478249073752734,
+          "mse": 0.014956498147505468,
+          "first_limit_rate": 0.0625,
+          "second_limit_rate": 0.21015625,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0035805706392682698,
+          "mse": 0.0071611412785365395,
+          "first_limit_rate": 0.053125,
+          "second_limit_rate": 0.178125,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.0,
+        "second_coefficient": 0.0
+      }
+    },
+    {
+      "epoch": 10,
+      "baseline": {
+        "train": {
+          "loss": 0.005060995893895627,
+          "mse": 0.010121991787791254,
+          "first_limit_rate": 0.0375,
+          "second_limit_rate": 0.175,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.00358812581303768,
+          "mse": 0.00717625162607536,
+          "first_limit_rate": 0.025,
+          "second_limit_rate": 0.1453125,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 7.157890437543458e-05,
+          "mse": 0.00014315780875086916,
+          "first_limit_rate": 0.05546875,
+          "second_limit_rate": 0.2265625,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 6.442798120779204e-05,
+          "mse": 0.0001288559624155841,
+          "first_limit_rate": 0.040625,
+          "second_limit_rate": 0.2046875,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.30932665907403933,
+        "second_coefficient": -0.16166479758867275
+      }
+    },
+    {
+      "epoch": 20,
+      "baseline": {
+        "train": {
+          "loss": 0.00501645630056183,
+          "mse": 0.01003291260112366,
+          "first_limit_rate": 0.03984375,
+          "second_limit_rate": 0.17578125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.003092254867697091,
+          "mse": 0.006184509735394182,
+          "first_limit_rate": 0.0265625,
+          "second_limit_rate": 0.146875,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 2.3243402286720797e-06,
+          "mse": 4.6486804573441594e-06,
+          "first_limit_rate": 0.05625,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 1.89120294686367e-06,
+          "mse": 3.78240589372734e-06,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.3446386568727362,
+        "second_coefficient": -0.17695752558728442
+      }
+    },
+    {
+      "epoch": 30,
+      "baseline": {
+        "train": {
+          "loss": 0.004887375523668048,
+          "mse": 0.009774751047336097,
+          "first_limit_rate": 0.04140625,
+          "second_limit_rate": 0.17734375,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0029920017069175187,
+          "mse": 0.005984003413835037,
+          "first_limit_rate": 0.028125,
+          "second_limit_rate": 0.153125,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 2.2389001593843143e-07,
+          "mse": 4.4778003187686286e-07,
+          "first_limit_rate": 0.0578125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 3.447581389067326e-07,
+          "mse": 6.895162778134652e-07,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.3483794283779254,
+        "second_coefficient": -0.17923374675399448
+      }
+    },
+    {
+      "epoch": 40,
+      "baseline": {
+        "train": {
+          "loss": 0.004889714338699514,
+          "mse": 0.009779428677399027,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.1796875,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0029383071052744253,
+          "mse": 0.0058766142105488505,
+          "first_limit_rate": 0.0328125,
+          "second_limit_rate": 0.159375,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 1.0707232975411637e-07,
+          "mse": 2.1414465950823274e-07,
+          "first_limit_rate": 0.0578125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 1.7139368646887107e-07,
+          "mse": 3.4278737293774214e-07,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.3492027655434349,
+        "second_coefficient": -0.17972546362069436
+      }
+    },
+    {
+      "epoch": 50,
+      "baseline": {
+        "train": {
+          "loss": 0.004946577767654047,
+          "mse": 0.009893155535308094,
+          "first_limit_rate": 0.04375,
+          "second_limit_rate": 0.18125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0030435895280115388,
+          "mse": 0.0060871790560230775,
+          "first_limit_rate": 0.0328125,
+          "second_limit_rate": 0.1609375,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 5.6680815212553985e-08,
+          "mse": 1.1336163042510797e-07,
+          "first_limit_rate": 0.05703125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 1.296602080829074e-07,
+          "mse": 2.593204161658148e-07,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.349611946230093,
+        "second_coefficient": -0.17980452732845126
+      }
+    },
+    {
+      "epoch": 60,
+      "baseline": {
+        "train": {
+          "loss": 0.0048805990564248425,
+          "mse": 0.009761198112849685,
+          "first_limit_rate": 0.03984375,
+          "second_limit_rate": 0.17890625,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.002957879902949019,
+          "mse": 0.005915759805898038,
+          "first_limit_rate": 0.03125,
+          "second_limit_rate": 0.153125,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 3.3926147675504996e-08,
+          "mse": 6.785229535100999e-08,
+          "first_limit_rate": 0.0578125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 6.486285116912594e-08,
+          "mse": 1.2972570233825187e-07,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.34973010849302927,
+        "second_coefficient": -0.17986282627289957
+      }
+    },
+    {
+      "epoch": 70,
+      "baseline": {
+        "train": {
+          "loss": 0.004948945431732112,
+          "mse": 0.009897890863464223,
+          "first_limit_rate": 0.04453125,
+          "second_limit_rate": 0.1828125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0029029844052081144,
+          "mse": 0.005805968810416229,
+          "first_limit_rate": 0.034375,
+          "second_limit_rate": 0.1609375,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 3.435983426618136e-08,
+          "mse": 6.871966853236272e-08,
+          "first_limit_rate": 0.0578125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 2.9762115819961307e-08,
+          "mse": 5.9524231639922614e-08,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.3497118408894377,
+        "second_coefficient": -0.17995812500921263
+      }
+    },
+    {
+      "epoch": 80,
+      "baseline": {
+        "train": {
+          "loss": 0.004962225446817983,
+          "mse": 0.009924450893635965,
+          "first_limit_rate": 0.03984375,
+          "second_limit_rate": 0.17890625,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 0.0029688116042753928,
+          "mse": 0.0059376232085507855,
+          "first_limit_rate": 0.03125,
+          "second_limit_rate": 0.1515625,
+          "evaluated_ticks": 640
+        }
+      },
+      "learned": {
+        "train": {
+          "loss": 1.3674293694431815e-08,
+          "mse": 2.734858738886363e-08,
+          "first_limit_rate": 0.0578125,
+          "second_limit_rate": 0.23203125,
+          "evaluated_ticks": 1280
+        },
+        "val": {
+          "loss": 2.74208030626735e-08,
+          "mse": 5.4841606125347e-08,
+          "first_limit_rate": 0.0421875,
+          "second_limit_rate": 0.2109375,
+          "evaluated_ticks": 640
+        },
+        "first_coefficient": 0.3498305936782503,
+        "second_coefficient": -0.1799087706746529
+      }
+    }
+  ]
+}

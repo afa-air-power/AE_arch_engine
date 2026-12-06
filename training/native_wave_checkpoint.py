@@ -13,9 +13,10 @@ from pathlib import Path
 
 
 _FORMAT = "ae.native_wave_trainer"
-_VERSION = 1
+_VERSION = 3
 _KINDS = ("TANH_POLYNOMIAL", "IDENTITY", "RELU", "SIGMOID", "BOUNDED", "SOFT_SIGN")
-_GLOBALS = ("temperature_gain", "temperature_limit", "damping", "context_gain")
+_LEGACY_GLOBALS = ("temperature_gain", "temperature_limit", "damping", "context_gain")
+_GLOBALS = _LEGACY_GLOBALS + ("first_derivative_limit", "second_derivative_limit")
 _ROLES = ("STANDARD", "CONTEXT_CONTROLLER", "CONTEXT_READER")
 
 
@@ -44,9 +45,12 @@ def _number(value, label):
 
 
 def _validate(data):
-    _object(data, ("format", "version", "nodes", "vector_dimension", "activation_kinds",
-                   "roles", "context_gains", "coefficients", "edges", "globals"), "checkpoint")
-    if data["format"] != _FORMAT or type(data["version"]) is not int or data["version"] != _VERSION:
+    keys = ("format", "version", "nodes", "vector_dimension", "activation_kinds",
+            "roles", "context_gains", "coefficients", "edges", "globals")
+    if isinstance(data, dict) and data.get("version") == 3:
+        keys += ("derivative_coefficients", "second_derivative_coefficients")
+    _object(data, keys, "checkpoint")
+    if data["format"] != _FORMAT or type(data["version"]) is not int or data["version"] not in (1, 2, _VERSION):
         raise ValueError("unsupported checkpoint format or version")
     nodes = _integer(data["nodes"], "nodes", 1)
     dimension = _integer(data["vector_dimension"], "vector_dimension", 1)
@@ -61,6 +65,16 @@ def _validate(data):
         raise ValueError("invalid context gains")
     for gain in gains:
         _number(gain, "context gain")
+    derivative = data.get("derivative_coefficients", [0.0] * nodes)
+    if not isinstance(derivative, list) or len(derivative) != nodes:
+        raise ValueError("invalid derivative coefficients")
+    for value in derivative:
+        _number(value, "derivative coefficient")
+    second = data.get("second_derivative_coefficients", [0.0] * nodes)
+    if not isinstance(second, list) or len(second) != nodes:
+        raise ValueError("invalid second derivative coefficients")
+    for value in second:
+        _number(value, "second derivative coefficient")
     coefficients = data["coefficients"]
     if not isinstance(coefficients, list) or len(coefficients) != nodes:
         raise ValueError("invalid coefficients")
@@ -79,11 +93,13 @@ def _validate(data):
         if _integer(edge["source"], "source") >= nodes or _integer(edge["destination"], "destination") >= nodes:
             raise ValueError("edge endpoint out of range")
         _number(edge["weight"], "weight")
-    globals_ = _object(data["globals"], _GLOBALS, "globals")
-    for name in _GLOBALS:
+    names = _LEGACY_GLOBALS if data["version"] == 1 else _GLOBALS
+    globals_ = _object(data["globals"], names, "globals")
+    for name in names:
         _number(globals_[name], name)
-    if globals_["temperature_limit"] < 0:
-        raise ValueError("negative temperature_limit")
+    for name in ("temperature_limit", "first_derivative_limit", "second_derivative_limit"):
+        if globals_.get(name, 0) < 0:
+            raise ValueError(f"negative {name}")
     return nodes, dimension
 
 
@@ -96,6 +112,8 @@ def _snapshot(model):
         "activation_kinds": [str(kind).split(".")[-1] for kind in model.activation_kinds],
         "roles": [str(role).split(".")[-1] for role in model.roles],
         "context_gains": list(model.context_gains),
+        "derivative_coefficients": list(model.derivative_coefficients),
+        "second_derivative_coefficients": list(model.second_derivative_coefficients),
         "coefficients": [list(row) for row in model.coefficients],
         "edges": [{"source": edge.source, "destination": edge.destination, "weight": edge.weight,
                    "feedback": edge.feedback} for edge in model.edges],
@@ -144,8 +162,10 @@ def load_checkpoint(path):
     model.activation_kinds = [getattr(ae.WaveActivationKind, kind) for kind in data["activation_kinds"]]
     model.roles = [getattr(ae.WaveNodeRole, role) for role in data["roles"]]
     model.context_gains = data["context_gains"]
+    model.derivative_coefficients = data.get("derivative_coefficients", [0.0] * nodes)
+    model.second_derivative_coefficients = data.get("second_derivative_coefficients", [0.0] * nodes)
     model.edges = [ae.WaveTrainingEdge(edge["source"], edge["destination"], edge["weight"], edge["feedback"])
                    for edge in data["edges"]]
     for name in _GLOBALS:
-        setattr(model, name, data["globals"][name])
+        setattr(model, name, data["globals"].get(name, 0.0))
     return model

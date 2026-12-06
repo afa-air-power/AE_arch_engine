@@ -13,6 +13,8 @@ static void gradients(double limit, WaveTrainer::ActivationKind kind = WaveTrain
     m.coefficients = {{{0.12, 0.8, -0.1, 0.07, 0.03, -0.02}},
                       {{-0.04, 0.7, 0.2, -0.03, 0.02, 0.01}},
                       {{0.05, 0.9, -0.1, 0.04, -0.02, 0.03}}};
+    m.derivative_coefficients = {0.3, -0.2, 0.4};
+    m.second_derivative_coefficients = {-0.1, 0.25, 0.15};
     m.edges = {{0, 1, 0.6}, {1, 2, -0.4}, {2, 0, 0.3}, {0, 2, 0.2}};
     std::vector<WaveTrainer::Vector> input = {{0.4, -0.2, 0.3}, {0.1, 0.2, -0.1}, {-0.1, 0.3, 0.2}, {0.2, -0.1, 0.1}};
     WaveTrainer::Vector target = {0.3, -0.2, 0.5};
@@ -26,6 +28,8 @@ static void gradients(double limit, WaveTrainer::ActivationKind kind = WaveTrain
     for (std::size_t i = 0; i < m.edges.size(); ++i) check(m.edges[i].weight, g.weights[i]);
     for (std::size_t i = 0; i < 3; ++i)
         for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
+    for (std::size_t i = 0; i < 3; ++i) check(m.derivative_coefficients[i], g.derivative_coefficients[i]);
+    for (std::size_t i = 0; i < 3; ++i) check(m.second_derivative_coefficients[i], g.second_derivative_coefficients[i]);
     double before = m.forward(input, target).loss;
     for (int i = 0; i < 100; ++i) m.sgd(input, target, 0.05, 0.3);
     assert(m.forward(input, target).loss < before);
@@ -37,7 +41,10 @@ static void core_comparison() {
     p.temperature_gain = 0.75F; p.temperature_limit = 0.35F; p.damping = 0.8F; core.set_parameters(p);
     core.set_activation(0, WaveNeuralCore::Activation::tanh_polynomial({0.1F, 0.7F, 0.2F, -0.1F, 0.05F, 0.03F}));
     core.add_edge(0, 1, 0.6F); core.add_edge(1, 2, -0.5F, true); core.add_edge(2, 0, 0.3F);
+    core.set_derivative_coefficient(0, 0.3F);
+    core.set_second_derivative_coefficient(1, -0.2F);
     WaveTrainer trainer(core);
+    trainer.apply_to(core);
     std::vector<WaveTrainer::Vector> inputs = {{0.4, -0.2, 0.3}, {0.1, 0.2, -0.1}, {0, 0, 0}, {-0.3, 0.2, 0.1}};
     auto result = trainer.forward(inputs, {0, 0, 0});
     for (std::size_t t = 0; t < inputs.size(); ++t) {
@@ -263,7 +270,78 @@ static void masked_training() {
     assert(m.forward_masked(input, target, mask).loss < before * 0.1);
 }
 
+static void derivative_limits() {
+    WaveNeuralCore core(2, 1, WaveNeuralCore::Activation::identity(), 1);
+    auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0;
+    p.first_derivative_limit = 0.3F; p.second_derivative_limit = 0.12F; core.set_parameters(p);
+    core.add_edge(0, 1, 0.4F);
+    WaveTrainer m(core);
+    std::vector<WaveTrainer::Vector> input = {{0.8, 0.2}, {0.8, -0.3}, {-0.8, 0.5}, {-0.5, 0.2}, {0.1, 0.1}};
+    WaveTrainer::Vector target = {0.2, -0.4};
+    auto run = m.forward(input, target);
+    for (std::size_t t = 0; t < input.size(); ++t) {
+        for (std::size_t i = 0; i < 2; ++i) core.inject(i, {static_cast<float>(input[t][i])});
+        (void)core.step();
+        for (std::size_t i = 0; i < 2; ++i) assert(std::abs(core.value(i)[0] - run.ticks[t].state[i]) < 1e-6);
+    }
+    auto g = m.backward(input, target);
+    auto check = [&](double& v, double expected) {
+        double old = v, h = 1e-6; v = old + h; double a = m.forward(input, target).loss;
+        v = old - h; double b = m.forward(input, target).loss; v = old;
+        assert(std::abs((a - b) / (2 * h) - expected) < 1e-7);
+    };
+    check(m.edges[0].weight, g.weights[0]);
+    for (std::size_t i = 0; i < 2; ++i) for (std::size_t k = 0; k < 6; ++k) check(m.coefficients[i][k], g.coefficients[i][k]);
+    core.reset();
+    core.inject(0, {0.8F}); (void)core.step();
+    assert(std::abs(core.value(0)[0] - 0.12F) < 1e-6);
+    p.first_derivative_limit = -1; bool rejected = false;
+    try { core.set_parameters(p); } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+}
+
+static void bounded_derivatives() {
+    using A = WaveNeuralCore::Activation;
+    for (double raw : {-20.0, -2.0, 0.0, 2.0, 20.0}) {
+        WaveNeuralCore core(1, 2, A::identity(), 1);
+        auto p = core.parameters(); p.feedback_learning_rate = 0; p.coefficient_learning_rate = 0; core.set_parameters(p);
+        WaveTrainer m(core);
+        m.derivative_coefficients = {raw};
+        m.second_derivative_coefficients = {-raw};
+        m.apply_to(core);
+        WaveTrainer imported(core);
+        assert(imported.derivative_coefficients[0] == raw);
+        assert(imported.second_derivative_coefficients[0] == -raw);
+        const std::vector<WaveTrainer::Vector> input = {{0.4, -0.3}, {0.1, 0.5}, {-0.2, 0.1}, {0.3, -0.4}};
+        const WaveTrainer::Vector target = {0.2, -0.1};
+        auto result = m.forward(input, target);
+        for (std::size_t t = 0; t < input.size(); ++t) {
+            core.inject(0, {static_cast<float>(input[t][0]), static_cast<float>(input[t][1])});
+            (void)core.step();
+            for (std::size_t c = 0; c < 2; ++c) {
+                double prior = t ? result.ticks[t-1].raw[c] : 0;
+                double older = t > 1 ? result.ticks[t-2].raw[c] : 0;
+                double oldest = t > 2 ? result.ticks[t-3].raw[c] : 0;
+                double expected = result.ticks[t].raw[c] - std::tanh(raw) * (prior - older)
+                                  - std::tanh(-raw) * (prior - 2 * older + oldest);
+                assert(std::abs(result.ticks[t].state[c] - expected) < 1e-12);
+                assert(std::abs(core.value(0)[c] - expected) < 1e-6);
+            }
+        }
+        assert(std::abs(std::tanh(raw)) <= 1.0);
+        auto g = m.backward(input, target);
+        auto check = [&](double& v, double expected) {
+            double old = v, h = 1e-5;
+            v = old + h; double a = m.forward(input, target).loss;
+            v = old - h; double b = m.forward(input, target).loss; v = old;
+            assert(std::abs((a - b) / (2 * h) - expected) < 1e-9);
+        };
+        check(m.derivative_coefficients[0], g.derivative_coefficients[0]);
+        check(m.second_derivative_coefficients[0], g.second_derivative_coefficients[0]);
+    }
+}
+
 int main() {
-    core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training(); masked_training();
+    bounded_derivatives(); derivative_limits(); core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training(); masked_training();
     std::cout << "wave trainer tests passed\n";
 }
