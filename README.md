@@ -89,7 +89,7 @@ AE_Arch_Engine/
 Главные точки входа:
 
 - `include/wave_neural_core.hpp` — runtime-нейроны, состояния, распространение по рёбрам и ограничения производных.
-- `include/wave_trainer.hpp` — фиксированная топология, forward, BPTT и SGD.
+- `include/wave_trainer.hpp` — фиксированная топология, forward, BPTT и SGD; все рёбра, включая cross-lane, входят в `edges` и обучаются.
 - `bindings/pybind_module.cpp` — Python API `ae_mind_pybind.WaveTrainer`.
 - `training/wave_wrapper.py` — Python-обёртка обучения.
 - `training/native_wave_checkpoint.py` — versioned JSON checkpoint.

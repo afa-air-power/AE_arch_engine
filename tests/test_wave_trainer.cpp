@@ -1,3 +1,4 @@
+#include "wave_architecture.hpp"
 #include "wave_trainer.hpp"
 #include <cassert>
 #include <cmath>
@@ -33,6 +34,32 @@ static void gradients(double limit, WaveTrainer::ActivationKind kind = WaveTrain
     double before = m.forward(input, target).loss;
     for (int i = 0; i < 100; ++i) m.sgd(input, target, 0.05, 0.3);
     assert(m.forward(input, target).loss < before);
+}
+
+static void cross_lane_weights_are_trainable() {
+    WaveArchitecture architecture(8, 1, 8);
+    auto parameters = architecture.graph().core().parameters();
+    parameters.feedback_learning_rate = 0;
+    parameters.coefficient_learning_rate = 0;
+    architecture.graph().set_parameters(parameters);
+    WaveTrainer trainer(architecture.graph().core());
+    std::size_t cross_index = trainer.edges.size();
+    for (std::size_t i = 0; i < trainer.edges.size(); ++i) {
+        if (trainer.edges[i].source == 1 && trainer.edges[i].destination == 4 && !trainer.edges[i].feedback) {
+            cross_index = i;
+            break;
+        }
+    }
+    assert(cross_index < trainer.edges.size());
+    assert(trainer.edges[cross_index].weight == static_cast<float>(0.05F));
+    const std::vector<WaveTrainer::Vector> input = {{0, 0.8, 0, 0, 0, 0, 0, 0},
+                                                     {0, 0, 0, 0, 0, 0, 0, 0}};
+    const WaveTrainer::Vector target = {0, 0, 0, 0, 0.4, 0, 0, 0};
+    auto gradients = trainer.backward(input, target);
+    assert(std::abs(gradients.weights[cross_index]) > 1e-12);
+    const double before = trainer.edges[cross_index].weight;
+    trainer.sgd(input, target, 0.1, 100.0);
+    assert(trainer.edges[cross_index].weight != before);
 }
 
 static void core_comparison() {
@@ -342,6 +369,6 @@ static void bounded_derivatives() {
 }
 
 int main() {
-    bounded_derivatives(); derivative_limits(); core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training(); masked_training();
+    bounded_derivatives(); derivative_limits(); cross_lane_weights_are_trainable(); core_comparison(); all_activations(); multidimensional(); apply_roundtrip(); context_training(); masked_training();
     std::cout << "wave trainer tests passed\n";
 }

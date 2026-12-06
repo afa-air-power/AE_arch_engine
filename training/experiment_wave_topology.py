@@ -23,7 +23,7 @@ VAL_COUNT = 24
 TEACHER_D1 = 0.35
 TEACHER_D2 = -0.18
 EDGE_WEIGHT = 0.72
-CROSS_WEIGHT = 0.25
+CROSS_WEIGHT = 0.05
 
 
 def topology(cross_lane: bool):

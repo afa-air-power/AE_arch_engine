@@ -22,6 +22,6 @@ def test_experiment_reproducible_shape(tmp_path):
     report = json.loads(output.read_text())
     assert report["synthetic"] is True
     assert len(report["results"]) == 16
-    assert {r["cross_lane_weight"] for r in report["results"]} == {0.0, 0.25}
+    assert {r["cross_lane_weight"] for r in report["results"]} == {0.0, 0.05}
     assert {r["d_mode"] for r in report["results"]} == {"none", "d1", "d2", "both"}
     assert all("seconds" in r and "validation" in r["final"] for r in report["results"])
