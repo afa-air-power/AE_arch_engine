@@ -51,7 +51,8 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("tokens", &WaveControlFeedback::tokens)
         .def_readonly("accepted", &WaveControlFeedback::accepted)
         .def_readonly("rejected", &WaveControlFeedback::rejected)
-        .def_readonly("activity", &WaveControlFeedback::activity);
+        .def_readonly("activity", &WaveControlFeedback::activity)
+        .def_readonly("stage", &WaveControlFeedback::stage);
     py::enum_<WaveSemanticSymbol>(m, "WaveSemanticSymbol")
         .value("QUIET", WaveSemanticSymbol::QUIET)
         .value("RISING", WaveSemanticSymbol::RISING)
@@ -244,6 +245,7 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("path_bottleneck", &InferenceResult::path_bottleneck)
         .def_readonly("wave_temperature", &InferenceResult::wave_temperature)
         .def_readonly("wave_control_decision", &InferenceResult::wave_control_decision)
+        .def_readonly("wave_control_feedback", &InferenceResult::wave_control_feedback)
         .def_readonly("wave_trace", &InferenceResult::wave_trace)
         .def_readonly("optimal_path", &InferenceResult::optimal_path)
         .def_readonly("time_ray", &InferenceResult::time_ray)

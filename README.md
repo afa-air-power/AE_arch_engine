@@ -21,6 +21,7 @@
 | Проверить NL round-trip и независимый text re-inference baseline | `training/experiment_nl_roundtrip_baseline.py`, `docs/nl_roundtrip_baseline.md` |
 | Посмотреть результаты эксперимента | `docs/derivative_learning_experiment.md` |
 | Проверить интеграцию | `tests/` и [Тесты](#тесты) |
+| Запустить text → text E2E через ControlContext | `tools/e2e_text_control.py`, `docs/e2e_text_control.md` |
 | Найти архитектурные решения | `docs/adr/README.md` |
 
 ## Быстрый старт
