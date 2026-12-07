@@ -168,6 +168,14 @@ if(AE_BUILD_TESTS)
             NAME AE_WaveVisualizationTests
             COMMAND ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_visualize_wave_experiment.py
         )
+        if(AE_BUILD_PYBIND11)
+            add_test(
+                NAME AE_NLRoundtripBaselineTests
+                COMMAND ${CMAKE_COMMAND} -E env
+                    "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>:${CMAKE_CURRENT_SOURCE_DIR}"
+                    ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nl_roundtrip_baseline.py
+            )
+        endif()
         add_test(
             NAME AE_ResponseContractTests
             COMMAND ${CMAKE_COMMAND} -E env

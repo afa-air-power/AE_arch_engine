@@ -18,6 +18,7 @@
 | Обучать wave-граф | `include/wave_trainer.hpp`, `training/wave_wrapper.py` |
 | Понять динамику производных | `docs/WAVE_RUNTIME.md`, `docs/adr/0019-native-wave-training.md` |
 | Запустить эксперимент обучаемости | `training/experiment_derivative_learning.py` |
+| Проверить NL round-trip и независимый text re-inference baseline | `training/experiment_nl_roundtrip_baseline.py`, `docs/nl_roundtrip_baseline.md` |
 | Посмотреть результаты эксперимента | `docs/derivative_learning_experiment.md` |
 | Проверить интеграцию | `tests/` и [Тесты](#тесты) |
 | Найти архитектурные решения | `docs/adr/README.md` |
@@ -171,6 +172,7 @@ ctest --test-dir build --output-on-failure
 - `docs/TRAINING.md` — признаки, датасеты, обучение и предметные метрики.
 - `docs/TRAINING_LEDGER.md` — локальный post-commit журнал существующих результатов обучения.
 - `docs/derivative_learning_experiment.md` — эксперимент обучаемости временных производных.
+- `docs/nl_roundtrip_baseline.md` — независимый диагностический baseline text re-inference для NL round-trip.
 - `docs/LABELING.md` — ручная разметка корпусов.
 - `docs/LABELING_SCIENCE.md` — научный корпус и аудит разметки.
 - `docs/ACCURACY.md` — измерения точности и рекомендации.
