@@ -1,0 +1,20 @@
+flowchart LR
+    Input[Query / request] --> Core[AEEnginePipeline]
+    Core --> Morph[Morphology + Patricia trie]
+    Core --> Intent[Taylor intent kernel]
+    Core --> RAG[Centroid RAG + Dinitz path]
+    Core --> Wave[WaveNeuralCore]
+    Wave --> Trace[WaveTrace observability]
+    Trace --> Tokenizer[WaveSemanticTokenizer\nmask-free deterministic translation]
+    Tokenizer --> Tokens[Semantic token stream]
+    Tokens --> Bus[Typed WaveControlBus\nvalidated bounded proposals]
+    Bus --> Actuators[Time-Ray / safe algorithm actuators]
+    Actuators --> Feedback[Measured feedback tokens\nrequest-local next tick]
+    Feedback --> Tokens
+    Tokens --> AST[Time-ray AST / prompt]
+    AST --> NL[Natural-language output]
+    Train[WaveTrainer / checkpoints] -. parameters only .-> Wave
+    Bindings[C ABI + pybind11] --> Core
+    Core --> Bindings
+    Tests[CTest + Python contract tests] -. verify .-> Tokenizer
+    Docs[ADRs / architecture docs] -. define contracts .-> Core

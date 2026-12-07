@@ -269,7 +269,7 @@ def run(rag_nodes: int = 20000, seed: int = 42, pairs: int = 200) -> dict[str, A
     # 10. flow / bottleneck invariants on real queries
     task = TaskResult("flow_bottleneck_invariants")
     for query in ("граф знаний", "поток данных", "нейрон и сознание", "", "unknown token"):
-        result = engine.infer(query, -1, False)
+        result = engine.infer_with_control(query, core.ControlContext(), False)
         ok = result.path_bottleneck <= result.max_flow
         ok = ok and len(result.optimal_path) >= 2
         ok = ok and result.optimal_path[0] == 0 and result.optimal_path[-1] == tg.n - 1

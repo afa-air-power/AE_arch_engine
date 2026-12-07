@@ -117,7 +117,9 @@ int32_t ae_engine_infer(AEEngineHandle* handle,
                         int32_t target_hint,
                         AEInferenceMetrics* out_metrics) {
     if (!handle || !query_utf8) return -1;
-    auto res = handle->pipeline->infer(query_utf8, target_hint, true);
+    ae::mind::ControlContext context;
+    context.rag_target_hint = target_hint;
+    auto res = handle->pipeline->infer_with_control(query_utf8, context, true);
     handle->last_ast = res.ast.ast_text;
     handle->last_trace = res.ast.explainable_trace;
     handle->last_nl = res.natural_language.text;

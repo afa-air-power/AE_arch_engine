@@ -97,7 +97,9 @@ int main() {
     assert(function.children.back().children.front().kind == ae::lang::MeaningKind::STATEMENT);
 
     AEEnginePipeline pipeline(1000, 6);
-    const InferenceResult parsed_inference = pipeline.infer("replaying graph", 42, false);
+    ControlContext context;
+    context.rag_target_hint = 42;
+    const InferenceResult parsed_inference = pipeline.infer_with_control("replaying graph", context, false);
     assert(parsed_inference.morphology.language == ae::lang::Language::ENGLISH);
 
     // Путь, который печатает AST, обязан быть настоящим путём в остовном дереве.
@@ -118,13 +120,13 @@ int main() {
 
     // max_flow агрегирует параллельные семантические цепочки: запрос с
     // кластерами обязан пропускать больше, чем пустой/неизвестный.
-    const int empty_flow = pipeline.infer("", 42, false).max_flow;
-    const int graph_flow = pipeline.infer("граф знаний", 42, false).max_flow;
+    const int empty_flow = pipeline.infer_with_control("", context, false).max_flow;
+    const int graph_flow = pipeline.infer_with_control("граф знаний", context, false).max_flow;
     assert(graph_flow > empty_flow);
-    assert(pipeline.infer("zzzzz", 42, false).max_flow == empty_flow);
+    assert(pipeline.infer_with_control("zzzzz", context, false).max_flow == empty_flow);
 
     // Выход на естественном языке обязан пережить обратный разбор парсером.
-    const auto nl_ru = pipeline.infer("нейроны графа знаний и поток данных", 42, false)
+    const auto nl_ru = pipeline.infer_with_control("нейроны графа знаний и поток данных", context, false)
                            .natural_language;
     assert(!nl_ru.text.empty());
     assert(nl_ru.consistent);
@@ -136,13 +138,13 @@ int main() {
     assert((nl_ru.parsed_clusters &
             MorphemicPatriciaTrie::cluster_mask(MorphemicPatriciaTrie::Semantic::KNOW)) != 0);
 
-    const auto nl_en = pipeline.infer("graph of knowledge", 42, false).natural_language;
+    const auto nl_en = pipeline.infer_with_control("graph of knowledge", context, false).natural_language;
     assert(!nl_en.text.empty());
     assert(nl_en.consistent);
     assert(nl_en.reparsed.language == ae::lang::Language::ENGLISH);
 
     // Неизвестный запрос не должен выдумывать домены.
-    const auto nl_unknown = pipeline.infer("zzz qqq", 42, false).natural_language;
+    const auto nl_unknown = pipeline.infer_with_control("zzz qqq", context, false).natural_language;
     assert(nl_unknown.expected_clusters == 0);
     assert(nl_unknown.parsed_clusters == 0);
     assert(nl_unknown.consistent);

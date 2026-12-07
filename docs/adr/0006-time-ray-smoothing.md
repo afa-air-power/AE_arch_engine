@@ -38,7 +38,7 @@ forward += discount * weight; discount *= 0.85
 
 Возвращается `TimeRayReport{forward, backward, anomalies, elapsed_us}`.
 
-**Режим запуска.** `AEEnginePipeline::infer` по умолчанию запускает Time-Ray
+**Режим запуска.** `AEEnginePipeline::infer_with_control` по умолчанию запускает Time-Ray
 в `std::async(std::launch::async)`, а `extract_features` — синхронно.
 
 ## Обоснование

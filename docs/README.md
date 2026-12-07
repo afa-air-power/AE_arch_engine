@@ -235,7 +235,7 @@ Python/Rust/Go, встроенный инвентарь занимает `256+`,
 
 ## Выход на естественном языке и обратный разбор
 
-`AEEnginePipeline::infer` дополнительно к AST заполняет
+`AEEnginePipeline::infer_with_control` дополнительно к AST заполняет
 `InferenceResult::natural_language` (`NaturalLanguageReport`). Модуль
 `natural_language_output.hpp` строит короткий ответ на языке запроса из
 подтверждённых морфемной маской доменов и интент-вектора, после чего

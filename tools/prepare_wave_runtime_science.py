@@ -49,7 +49,7 @@ def prepare(input_path: str | Path, output_path: str | Path, *, seed: str = "wav
         query = " ".join(f"{document.get('title', '')} {document.get('abstract', '')}".split())
         if not query:
             continue
-        result = pipeline.infer(query, -1, False)
+        result = pipeline.infer_with_control(query, ae.ControlContext(), False)
         provenance = document.get("provenance")
         group = provenance.get("document_group") if isinstance(provenance, dict) else None
         group = str(group or ident)

@@ -233,11 +233,13 @@ int main() {
     std::cout << '\n';
 
     // ---------------------------------------------------------------------
-    // [8] End-to-end infer() latency (morphology -> intent -> flow -> AST)
+    // [8] End-to-end infer_with_control() latency (morphology -> intent -> flow -> AST)
     // ---------------------------------------------------------------------
     constexpr std::string_view query =
         "переподключение графа мыслей к центроидному дереву памяти и генерация аст токенов";
-    const auto result = engine.infer(query, 14158, true);
+    ae::mind::ControlContext context;
+    context.rag_target_hint = 14158;
+    const auto result = engine.infer_with_control(query, context, true);
 
     constexpr int PIPELINE_ITERS = 2000;
     std::vector<double> sync_us;
@@ -248,7 +250,7 @@ int main() {
     core_us.reserve(PIPELINE_ITERS);
     for (int i = 0; i < PIPELINE_ITERS; ++i) {
         auto t0 = Clock::now();
-        auto r = engine.infer(query, 14158, false);
+        auto r = engine.infer_with_control(query, context, false);
         auto t1 = Clock::now();
         sync_us.push_back(duration<double, std::micro>(t1 - t0).count());
         core_us.push_back(r.latency_us);
@@ -256,13 +258,13 @@ int main() {
     }
     for (int i = 0; i < 500; ++i) {
         auto t0 = Clock::now();
-        auto r = engine.infer(query, 14158, true);
+        auto r = engine.infer_with_control(query, context, true);
         auto t1 = Clock::now();
         async_us.push_back(duration<double, std::micro>(t1 - t0).count());
         g_sink_f += r.intent_vector[0];
     }
 
-    std::cout << "[8] End-to-End Pipeline infer()\n";
+    std::cout << "[8] End-to-End Pipeline infer_with_control()\n";
     std::cout << "    latency_us field (core stages)           : p50 "
               << percentile(core_us, 0.50) << " us / p95 " << percentile(core_us, 0.95)
               << " us\n";

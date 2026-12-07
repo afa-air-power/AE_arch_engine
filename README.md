@@ -74,8 +74,8 @@ AE_Arch_Engine/
 
 ### Основные C++ модули
 
-- `include/engine_pipeline.hpp` — высокоуровневый `AEEnginePipeline`, объединяющий стадии обработки запроса.
-- `include/ae_c_api.h` — стабильный C ABI для `ctypes`, Rust, Go и других FFI.
+- `include/engine_pipeline.hpp` — высокоуровневый `AEEnginePipeline`; единственный pipeline-вход — `infer_with_control(query, ControlContext, async)`.
+- `include/ae_c_api.h` — стабильный C ABI для `ctypes`, Rust, Go и других FFI; `ae_engine_infer` — wrapper с default `ControlContext`.
 - `include/taylor_intent_kernel.hpp` — Taylor-Intent Kernel.
 - `include/morphemic_trie.hpp` — Morphemic Patricia Trie и семантические маски.
 - `include/mega_rag_centroid.hpp` — RAG-индекс и центроидная декомпозиция.

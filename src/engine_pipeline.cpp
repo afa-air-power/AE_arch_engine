@@ -5,8 +5,117 @@
 #include <cmath>
 #include <future>
 #include <random>
+#include "wave_semantic_tokenizer.hpp"
+#include "wave_control.hpp"
 
 namespace ae::mind {
+
+std::vector<WaveControlProposal> WaveControlBus::propose(
+    const std::vector<WaveSemanticToken>& tokens) const {
+    std::vector<WaveControlProposal> result;
+    if (!enabled_) return result;
+    bool context = false;
+    bool rising = false;
+    bool feedback = false;
+    for (const auto& token : tokens) {
+        context |= token.symbol == WaveSemanticSymbol::CONTEXT_ACTIVE;
+        rising |= token.symbol == WaveSemanticSymbol::RISING && token.magnitude >= 4;
+        feedback |= token.symbol == WaveSemanticSymbol::FEEDBACK_ACTIVITY;
+    }
+    if (context && rising) result.push_back({WaveControlAction::TIME_RAY_LONG, 16, 1});
+    if (context && feedback) result.push_back({WaveControlAction::DINITZ_FLOW_THRESHOLD, 1, 1});
+    return result;
+}
+
+WaveControlDecision WaveControlBus::validate(const WaveControlProposal& proposal) const {
+    WaveControlDecision result;
+    result.enabled = enabled_;
+    result.action = proposal.action;
+    if (!enabled_) return result;
+    result.reason_code = WaveControlReason::INVALID;
+    result.reason = "unknown control action";
+    switch (proposal.action) {
+    case WaveControlAction::TIME_RAY_SHORT:
+    case WaveControlAction::TIME_RAY_LONG:
+        if (proposal.value >= 4 && proposal.value <= 16) {
+            result.accepted = true; result.time_ray_window = proposal.value;
+            result.reason_code = WaveControlReason::ACCEPTED; result.reason = "bounded time-ray window";
+        } else { result.reason_code = WaveControlReason::BOUNDS; result.reason = "time-ray window out of bounds"; }
+        break;
+    case WaveControlAction::DINITZ_FLOW_THRESHOLD:
+        if (proposal.value >= 0 && proposal.value <= 1000000) {
+            result.accepted = true; result.flow_threshold = proposal.value;
+            result.reason_code = WaveControlReason::ACCEPTED; result.reason = "bounded flow threshold";
+        } else { result.reason_code = WaveControlReason::BOUNDS; result.reason = "flow threshold out of bounds"; }
+        break;
+    default:
+        result.reason_code = WaveControlReason::UNSUPPORTED;
+        result.reason = "actuator is not exposed by the current runtime";
+        break;
+    }
+    return result;
+}
+
+WaveControlFeedback WaveControlBus::measure(const WaveTrace& trace,
+                                             const WaveControlDecision& decision) const {
+    WaveControlFeedback feedback;
+    float activity = 0.0F;
+    for (const auto& tick : trace.ticks) activity += tick.mean_abs_state;
+    feedback.activity = activity;
+    feedback.tokens.push_back({decision.action, decision.accepted, decision.time_ray_window,
+                               trace.ticks.empty() ? 0 : static_cast<int>(trace.ticks.size()),
+                               activity, decision.reason});
+    if (decision.accepted) ++feedback.accepted; else ++feedback.rejected;
+    return feedback;
+}
+
+ControlValidation WaveControlBus::validate(const ControlContext& context,
+                                           int rag_nodes, int graph_nodes) const noexcept {
+    ControlValidation result;
+    if (context.version != ControlContext::CURRENT_VERSION) { result.valid = false; result.reason = "unsupported control context version"; return result; }
+    if (rag_nodes <= 0 || graph_nodes <= 0) { result.valid = false; result.reason = "invalid graph dimensions"; return result; }
+    if (context.rag_target_hint >= rag_nodes || context.rag_target_hint < -1 ||
+        context.thought_root >= graph_nodes || context.thought_root < -1 ||
+        context.dinitz_budget == 0 || context.dinitz_budget < -1 ||
+        context.dinitz_budget > 1000000 || context.dinitz_threshold < -1 ||
+        context.dinitz_threshold > 1000000 || context.time_ray_window == 0 ||
+        context.time_ray_window < -1 ||
+        (context.time_ray_window != -1 && context.time_ray_window < 4) ||
+        context.time_ray_window > 16) { result.valid = false; result.reason = "control value out of bounds"; }
+    return result;
+}
+
+std::vector<WaveControlDecision> WaveControlBus::actuate(const ControlContext& context,
+                                                         int rag_nodes, int graph_nodes) const {
+    std::vector<WaveControlDecision> result;
+    const auto validation = validate(context, rag_nodes, graph_nodes);
+    if (!validation.valid || !enabled_) return result;
+    auto add = [&](WaveControlAction action, int value) {
+        auto decision = validate({action, value, 1});
+        if (decision.accepted) result.push_back(decision);
+    };
+    if (context.rag_target_hint >= 0) add(WaveControlAction::RAG_TARGET_HINT, context.rag_target_hint);
+    if (context.dinitz_budget > 0) add(WaveControlAction::DINITZ_FLOW_BUDGET, context.dinitz_budget);
+    if (context.dinitz_threshold >= 0) add(WaveControlAction::DINITZ_FLOW_THRESHOLD, context.dinitz_threshold);
+    if (context.thought_root >= 0) add(WaveControlAction::THOUGHT_ROOT_REQUEST, context.thought_root);
+    if (context.time_ray_window > 0) add(WaveControlAction::TIME_RAY_LONG, context.time_ray_window);
+    return result;
+}
+
+WaveControlDecision WaveControlPolicy::decide(const WaveTrace& trace, bool enabled) const {
+    WaveControlBus bus(enabled);
+    if (!enabled) return bus.validate({});
+    if (!trace.enabled || trace.ticks.empty()) {
+        auto result = bus.validate({});
+        result.reason = "no enabled wave trace";
+        result.reason_code = WaveControlReason::INVALID;
+        return result;
+    }
+    const auto tokens = WaveSemanticTokenizer{}.tokenize(trace);
+    const auto proposals = bus.propose(tokens);
+    return proposals.empty() ? bus.validate({}) : bus.validate(proposals.front());
+}
+
 namespace {
 
 // Слово — та же граница, что использует морфемный trie: байты >= 0x80,
@@ -217,7 +326,10 @@ bool AEEnginePipeline::has_wave_trainer() const noexcept {
 // ADR-0010: docs/adr/0010-unified-pipeline.md
 // ADR-0001/0002/0003/0004/0005: последовательность сигналов ядра.
 CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
-                                                   int target_hint) {
+                                                   int target_hint,
+                                                   const ControlContext* control,
+                                                   ThoughtGraphTopology* graph) {
+    ThoughtGraphTopology& request_graph = graph ? *graph : thought_graph_;
     using namespace std::chrono;
     auto t0 = high_resolution_clock::now();
 
@@ -236,7 +348,7 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
     WaveNeuralCore wave(DEFAULT_SUBGRAPH_NODES, 1, WaveNeuralCore::Activation::tanh(), 1);
     wave.set_node_role(0, WaveNeuralCore::NodeRole::CONTEXT_CONTROLLER);
     wave.set_node_role(sink_node_, WaveNeuralCore::NodeRole::CONTEXT_READER);
-    for (const auto& edge : thought_graph_.all_edges) {
+    for (const auto& edge : request_graph.all_edges) {
         if (edge.u == edge.v) continue;
         const auto from = static_cast<std::size_t>(std::min(edge.u, edge.v));
         const auto to = static_cast<std::size_t>(std::max(edge.u, edge.v));
@@ -275,19 +387,25 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
         trace.final_context = trace.ticks.back().context;
     }
     trace.context_command = wave.context_command();
+    signals.wave_control_decision = WaveControlPolicy{}.decide(trace, wave_control_enabled_);
+    signals.wave_control_feedback = WaveControlBus{wave_control_enabled_}.measure(
+        trace, signals.wave_control_decision);
     signals.wave_trace = std::move(trace);
     signals.wave_temperature = wave.temperature();
     if (wave_context_control_) {
         const auto command = wave.context_command();
         if (command.confidence > 0.0F && command.requested_root <
             static_cast<std::size_t>(DEFAULT_SUBGRAPH_NODES)) {
-            thought_graph_.reroot(static_cast<int>(command.requested_root));
+            request_graph.reroot(static_cast<int>(command.requested_root));
         }
         if (command.spawn_strength > 0.75F && command.spawn_parent != sink_node_) {
             const int child = static_cast<int>(command.spawn_parent);
-            thought_graph_.append_context_edge(
+            request_graph.append_context_edge(
                 child, sink_node_, 1, static_cast<std::uint8_t>(28));
         }
+    }
+    if (control && control->thought_root >= 0) {
+        request_graph.reroot(control->thought_root);
     }
     const auto morpheme_analysis = trie_.compile_morpheme_analysis(query, signals.intent);
     signals.morpheme_mask = morpheme_analysis.mask;
@@ -306,17 +424,20 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
     signals.centroid_id = cid;
     signals.centroid_hops = hops;
 
-    decoder_.apply_boolean_mask_and_reset(signals.morpheme_mask);
-    signals.max_flow = decoder_.max_flow(0, sink_node_);
+    DinitzGraphDecoder request_decoder = decoder_;
+    request_decoder.apply_boolean_mask_and_reset(signals.morpheme_mask);
+    signals.max_flow = request_decoder.max_flow_limited(0, sink_node_,
+        control ? control->dinitz_budget : -1,
+        control ? control->dinitz_threshold : -1);
 
     // Верифицированная цепочка — единственный путь root -> sink в остовном
     // дереве, то есть ровно те рёбра, по которым строятся parent_id / depth /
     // LCA в AST-промпте.
-    signals.optimal_path = thought_graph_.path_between(0, sink_node_);
+    signals.optimal_path = request_graph.path_between(0, sink_node_);
 
     int bottleneck = ThoughtGraphTopology::kInfWeight;
     for (std::size_t i = 1; i < signals.optimal_path.size(); ++i) {
-        auto [lca_node, min_w] = thought_graph_.query_path_min_binup(
+        auto [lca_node, min_w] = request_graph.query_path_min_binup(
             signals.optimal_path[i - 1], signals.optimal_path[i]);
         (void)lca_node;
         bottleneck = std::min(bottleneck, min_w);
@@ -334,12 +455,14 @@ CoreSignals AEEnginePipeline::compute_core_signals(std::string_view query,
 // ADR-0008: docs/adr/0008-natural-language-round-trip.md
 AlgorithmFeatureVector AEEnginePipeline::extract_features(std::string_view query,
                                                           int target_hint) {
-    CoreSignals signals = compute_core_signals(query, target_hint);
+    CoreSignals signals = compute_core_signals(query, target_hint, nullptr);
 
     // Time-Ray и обратный разбор NL выполняются синхронно: признаки должны
     // быть детерминированными, поэтому здесь не используется std::async.
     const TimeRayReport time_ray =
-        run_async_time_ray(signals.optimal_path, thought_graph_, 8);
+        run_async_time_ray(signals.optimal_path, thought_graph_,
+                            signals.wave_control_decision.accepted ?
+                                signals.wave_control_decision.time_ray_window : 8);
 
     const ASTPromptResult ast = compile_verified_ast_prompt(
         query, signals.centroid_id, signals.centroid_hops,
@@ -390,10 +513,12 @@ AlgorithmFeatureVector AEEnginePipeline::extract_features(std::string_view query
 // ADR-0006: docs/adr/0006-time-ray-smoothing.md (std::async в infer)
 // ADR-0007: docs/adr/0007-verified-ast-prompt.md
 // ADR-0008: docs/adr/0008-natural-language-round-trip.md
-InferenceResult AEEnginePipeline::infer(std::string_view query,
-                                        int target_hint,
-                                        bool run_time_ray_async) {
-    CoreSignals signals = compute_core_signals(query, target_hint);
+InferenceResult AEEnginePipeline::infer_impl(std::string_view query,
+                                              const ControlContext* control,
+                                              bool run_time_ray_async) {
+    const int target_hint = control ? control->rag_target_hint : -1;
+    ThoughtGraphTopology request_graph = thought_graph_;
+    CoreSignals signals = compute_core_signals(query, target_hint, control, &request_graph);
 
     InferenceResult res{};
     res.morphology = std::move(signals.morphology);
@@ -407,21 +532,27 @@ InferenceResult AEEnginePipeline::infer(std::string_view query,
     res.path_bottleneck = signals.path_bottleneck;
     res.wave_temperature = signals.wave_temperature;
     res.wave_trace = std::move(signals.wave_trace);
+    res.wave_control_decision = signals.wave_control_decision;
+    res.wave_control_feedback = signals.wave_control_feedback;
     res.optimal_path = std::move(signals.optimal_path);
     res.latency_us = signals.latency_us;
 
     if (run_time_ray_async) {
         auto fut = std::async(std::launch::async, [&]() {
-            return run_async_time_ray(res.optimal_path, thought_graph_, 8);
+            return run_async_time_ray(res.optimal_path, request_graph,
+                control && control->time_ray_window > 0 ? control->time_ray_window :
+                    (res.wave_control_decision.accepted ? res.wave_control_decision.time_ray_window : 8));
         });
         res.time_ray = fut.get();
     } else {
-        res.time_ray = run_async_time_ray(res.optimal_path, thought_graph_, 8);
+        res.time_ray = run_async_time_ray(res.optimal_path, request_graph,
+            control && control->time_ray_window > 0 ? control->time_ray_window :
+            (res.wave_control_decision.accepted ? res.wave_control_decision.time_ray_window : 8));
     }
 
     res.ast = compile_verified_ast_prompt(
         query, res.centroid_id, res.centroid_hops,
-        res.morpheme_mask, res.max_flow, res.optimal_path, thought_graph_);
+        res.morpheme_mask, res.max_flow, res.optimal_path, request_graph);
 
     // Замкнутый контур: интент + маска -> естественный язык -> обратный разбор
     // тем же парсером. Отчёт содержит текст и метрики сверки.
@@ -432,4 +563,15 @@ InferenceResult AEEnginePipeline::infer(std::string_view query,
     return res;
 }
 
+} // namespace ae::mind
+
+
+
+namespace ae::mind {
+InferenceResult AEEnginePipeline::infer_with_control(std::string_view query, const ControlContext& context, bool async) {
+    const auto validation = WaveControlBus{true}.validate(context, rag_.n_nodes, thought_graph_.n);
+    if (!validation.valid) throw std::invalid_argument(validation.reason);
+    ThoughtGraphTopology request_graph = thought_graph_;
+    return infer_impl(query, &context, async);
+}
 } // namespace ae::mind

@@ -114,6 +114,14 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_shortcut_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveShortcutTests COMMAND ae_wave_shortcut_tests)
 
+    add_executable(ae_wave_semantic_tokenizer_tests tests/test_wave_semantic_tokenizer.cpp)
+    target_link_libraries(ae_wave_semantic_tokenizer_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveSemanticTokenizerTests COMMAND ae_wave_semantic_tokenizer_tests)
+
+    add_executable(ae_wave_control_bus_tests tests/test_wave_control_bus.cpp)
+    target_link_libraries(ae_wave_control_bus_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_WaveControlBusTests COMMAND ae_wave_control_bus_tests)
+
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(

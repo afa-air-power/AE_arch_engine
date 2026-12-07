@@ -17,6 +17,7 @@
 #include "time_ray_ast.hpp"
 #include "wave_neural_core.hpp"
 #include "wave_trainer.hpp"
+#include "wave_control.hpp"
 
 #include <array>
 #include <cstdint>
@@ -26,6 +27,7 @@
 #include <string_view>
 #include <vector>
 #include <optional>
+#include <string>
 
 namespace ae::mind {
 
@@ -76,6 +78,8 @@ struct InferenceResult {
     int path_bottleneck = 0;
     float wave_temperature = 0.0F;
     WaveTrace wave_trace;
+    WaveControlDecision wave_control_decision;
+    WaveControlFeedback wave_control_feedback;
     std::vector<int> optimal_path;
     TimeRayReport time_ray;
     ASTPromptResult ast;
@@ -100,6 +104,8 @@ struct CoreSignals {
     int path_bottleneck = 0;
     float wave_temperature = 0.0F;
     WaveTrace wave_trace;
+    WaveControlDecision wave_control_decision;
+    WaveControlFeedback wave_control_feedback;
     std::vector<int> optimal_path;
     double latency_us = 0.0;
 };
@@ -124,6 +130,11 @@ public:
     void enable_wave_context_control(bool enabled) noexcept {
         wave_context_control_ = enabled;
     }
+
+    // Optional, default-off control-token policy. It only selects a bounded
+    // Time-Ray window; it never receives the source mask or performs I/O.
+    void enable_wave_control(bool enabled) noexcept { wave_control_enabled_ = enabled; }
+    [[nodiscard]] bool wave_control_enabled() const noexcept { return wave_control_enabled_; }
 
     // Applies a validated trained parameter set to each request-local wave copy.
     // Request state is never persisted between inferences.
@@ -157,17 +168,22 @@ public:
         return decoder_;
     }
 
-    // ADR-0010: docs/adr/0010-unified-pipeline.md
-    InferenceResult infer(std::string_view query,
-                          int target_hint = -1,
-                          bool run_time_ray_async = true);
+    // ADR-0015: docs/adr/0015-wave-context-control.md
+    InferenceResult infer_with_control(std::string_view query,
+                                       const ControlContext& context,
+                                       bool run_time_ray_async = true);
 
 private:
     // ADR-0010: docs/adr/0010-unified-pipeline.md
     // Ядро: морфология -> интент -> маска -> центроид -> поток -> путь.
     // latency_us фиксируется здесь, до Time-Ray/AST/NL.
     [[nodiscard]] CoreSignals compute_core_signals(std::string_view query,
-                                                   int target_hint);
+                                                   int target_hint,
+                                                   const ControlContext* control = nullptr,
+                                                   ThoughtGraphTopology* graph = nullptr);
+    [[nodiscard]] InferenceResult infer_impl(std::string_view query,
+                                             const ControlContext* control,
+                                             bool run_time_ray_async);
 
     TaylorIntentKernel intent_kernel_;
     MorphemicPatriciaTrie trie_;
@@ -177,6 +193,7 @@ private:
     std::optional<WaveTrainer> wave_trainer_;
     mutable std::mutex wave_trainer_mutex_;
     bool wave_context_control_ = true;
+    bool wave_control_enabled_ = false;
     int sink_node_ = DEFAULT_SUBGRAPH_NODES - 1;
 };
 

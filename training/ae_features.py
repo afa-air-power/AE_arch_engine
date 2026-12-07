@@ -92,7 +92,9 @@ class AlgorithmFeatureExtractor:
         return np.asarray(vector.values, dtype=np.float32)
 
     def infer(self, query: str, target_hint: int = -1):
-        return self.engine.infer(query, int(target_hint), False)
+        context = self.core.ControlContext()
+        context.rag_target_hint = int(target_hint)
+        return self.engine.infer_with_control(query, context, False)
 
     def reroot(self, node: int) -> None:
         self.engine.reroot_thought_graph(int(node))

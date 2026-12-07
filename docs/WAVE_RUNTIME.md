@@ -13,7 +13,8 @@ create_training_checkpoint(engine, "baseline.json")
 model = WaveWrapper.load("baseline.json")
 # model.fit(dataset, checkpoint="trained.json")  # dataset должен соответствовать этой топологии
 load_into_pipeline(engine, "trained.json")
-result = engine.infer("граф знаний")
+context = ae.ControlContext()  # request-local defaults
+result = engine.infer_with_control("граф знаний", context, False)
 print(result.wave_temperature)
 engine.clear_wave_trainer()
 ```

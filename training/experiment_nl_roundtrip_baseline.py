@@ -57,9 +57,9 @@ def run(output: Path, checkpoint: Path) -> dict:
 
     rows = []
     for query in CASES:
-        original = source.infer(query, -1, False)
+        original = source.infer_with_control(query, ae.ControlContext(), False)
         text = original.natural_language
-        reparsed = independent.infer(text.text, -1, False)
+        reparsed = independent.infer_with_control(text.text, ae.ControlContext(), False)
         recall, precision = overlap(original.morpheme_mask, reparsed.morpheme_mask)
         rows.append({
             "query": query,

@@ -95,7 +95,7 @@ def collect(input_path: str | Path, output_path: str | Path, *, rag_nodes: int =
         if not query:
             continue
         pipeline = ae.AEEnginePipeline(rag_nodes, rag_avg_degree)
-        result = pipeline.infer(query, -1, False)
+        result = pipeline.infer_with_control(query, ae.ControlContext(), False)
         intent = [float(value) for value in result.intent_vector]
         wave_trace = _trace_payload(getattr(result, "wave_trace", None))
         provenance = document.get("provenance")

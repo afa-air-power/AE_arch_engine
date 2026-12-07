@@ -17,6 +17,12 @@ from typing import Any
 
 from training.ae_core import load_core
 
+def _context(core, target_hint: int):
+    context = core.ControlContext()
+    context.rag_target_hint = target_hint
+    return context
+
+
 CLUSTER_ORDER = [
     "GRAPH", "KNOW", "FLOW", "TEXT", "NUM", "TIME", "SPACE", "MIND",
     "COMPUTE", "NET", "PHYS", "CHEM", "BIO", "MED", "ECON", "LAW",
@@ -169,7 +175,7 @@ def run(rag_nodes: int = 20000) -> dict[str, Any]:
     queries = [query for query, _ in CLUSTER_CASES] + [text for text, _ in LANGUAGE_CASES]
     recall_sum = precision_sum = 0.0
     for query in queries:
-        result = engine.infer(query, -1, False)
+        result = engine.infer_with_control(query, core.ControlContext(), False)
         nl = result.natural_language
         recall_sum += nl.cluster_recall
         precision_sum += nl.cluster_precision
@@ -185,8 +191,8 @@ def run(rag_nodes: int = 20000) -> dict[str, Any]:
     # 6. determinism: identical input -> identical algorithm output
     task = TaskResult("deterministic_output")
     for query in queries[:8]:
-        first = engine.infer(query, 1234, False)
-        second = engine.infer(query, 1234, False)
+        first = engine.infer_with_control(query, _context(core, 1234), False)
+        second = engine.infer_with_control(query, _context(core, 1234), False)
         same = (first.morpheme_mask == second.morpheme_mask
                 and first.max_flow == second.max_flow
                 and first.path_bottleneck == second.path_bottleneck
@@ -198,7 +204,7 @@ def run(rag_nodes: int = 20000) -> dict[str, Any]:
     # 7. AST contract: verified markers and path consistency
     task = TaskResult("ast_contract")
     for query in queries[:8]:
-        result = engine.infer(query, -1, False)
+        result = engine.infer_with_control(query, core.ControlContext(), False)
         ast = result.ast.ast_text
         ok = "AE_VERIFIED_AST_V1.1" in ast and "THOUGHT_NODE" in ast
         path = list(result.optimal_path)

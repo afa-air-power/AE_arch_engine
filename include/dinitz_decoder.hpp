@@ -103,11 +103,21 @@ struct DinitzGraphDecoder {
     // ADR-0004: docs/adr/0004-dinitz-max-flow-decoder.md
     // Классический Диниц: фазы BFS + блокирующий поток, без аллокаций.
     inline int max_flow(int s, int t) noexcept {
+        return max_flow_limited(s, t, 1000000000, 0);
+    }
+
+    // Request-local actuator: budget caps total flow, threshold stops once the
+    // requested amount is reached. The decoder itself remains a disposable copy.
+    inline int max_flow_limited(int s, int t, int budget, int threshold) noexcept {
         int flow = 0;
-        while (bfs(s, t)) {
+        const int limit = budget < 0 ? 1000000000 : budget;
+        while (flow < limit && bfs(s, t)) {
             for (int i = 0; i < n; ++i) ptr[i] = head[i];
-            while (int pushed = dfs(s, t, 1000000000)) {
+            while (flow < limit) {
+                const int pushed = dfs(s, t, std::min(1000000000, limit - flow));
+                if (pushed == 0) break;
                 flow += pushed;
+                if (threshold > 0 && flow >= threshold) return flow;
             }
         }
         return flow;

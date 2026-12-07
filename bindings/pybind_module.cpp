@@ -3,6 +3,8 @@
 #include <pybind11/stl.h>
 #include "../include/engine_pipeline.hpp"
 #include "../include/wave_trainer.hpp"
+#include "../include/wave_semantic_tokenizer.hpp"
+#include "../include/wave_control.hpp"
 
 namespace py = pybind11;
 using namespace ae::mind;
@@ -10,6 +12,71 @@ namespace lang = ae::lang;
 
 PYBIND11_MODULE(ae_mind_pybind, m) {
     m.doc() = "AE Arch Engine (AE::mind_v1.1_Stable) C++23 native pybind11 bindings";
+
+    py::enum_<WaveControlAction>(m, "WaveControlAction")
+        .value("NONE", WaveControlAction::NONE)
+        .value("TIME_RAY_SHORT", WaveControlAction::TIME_RAY_SHORT)
+        .value("TIME_RAY_LONG", WaveControlAction::TIME_RAY_LONG)
+        .value("RAG_TARGET_HINT", WaveControlAction::RAG_TARGET_HINT)
+        .value("RAG_CENTROID_SELECT", WaveControlAction::RAG_CENTROID_SELECT)
+        .value("DINITZ_FLOW_BUDGET", WaveControlAction::DINITZ_FLOW_BUDGET)
+        .value("DINITZ_FLOW_THRESHOLD", WaveControlAction::DINITZ_FLOW_THRESHOLD)
+        .value("THOUGHT_ROOT_REQUEST", WaveControlAction::THOUGHT_ROOT_REQUEST);
+    py::class_<ControlContext>(m, "ControlContext")
+        .def(py::init<>())
+        .def_readwrite("version", &ControlContext::version)
+        .def_readwrite("rag_target_hint", &ControlContext::rag_target_hint)
+        .def_readwrite("dinitz_budget", &ControlContext::dinitz_budget)
+        .def_readwrite("dinitz_threshold", &ControlContext::dinitz_threshold)
+        .def_readwrite("thought_root", &ControlContext::thought_root)
+        .def_readwrite("time_ray_window", &ControlContext::time_ray_window);
+    py::class_<WaveControlDecision>(m, "WaveControlDecision")
+        .def_readonly("enabled", &WaveControlDecision::enabled)
+        .def_readonly("accepted", &WaveControlDecision::accepted)
+        .def_readonly("action", &WaveControlDecision::action)
+        .def_readonly("time_ray_window", &WaveControlDecision::time_ray_window)
+        .def_readonly("reason", &WaveControlDecision::reason)
+        .def_readonly("rag_target_hint", &WaveControlDecision::rag_target_hint)
+        .def_readonly("flow_budget", &WaveControlDecision::flow_budget)
+        .def_readonly("flow_threshold", &WaveControlDecision::flow_threshold)
+        .def_readonly("requested_root", &WaveControlDecision::requested_root);
+    py::class_<WaveFeedbackToken>(m, "WaveFeedbackToken")
+        .def_readonly("action", &WaveFeedbackToken::action)
+        .def_readonly("applied", &WaveFeedbackToken::applied)
+        .def_readonly("requested", &WaveFeedbackToken::requested)
+        .def_readonly("observed", &WaveFeedbackToken::observed)
+        .def_readonly("metric", &WaveFeedbackToken::metric)
+        .def_readonly("reason", &WaveFeedbackToken::reason);
+    py::class_<WaveControlFeedback>(m, "WaveControlFeedback")
+        .def_readonly("tokens", &WaveControlFeedback::tokens)
+        .def_readonly("accepted", &WaveControlFeedback::accepted)
+        .def_readonly("rejected", &WaveControlFeedback::rejected)
+        .def_readonly("activity", &WaveControlFeedback::activity);
+    py::enum_<WaveSemanticSymbol>(m, "WaveSemanticSymbol")
+        .value("QUIET", WaveSemanticSymbol::QUIET)
+        .value("RISING", WaveSemanticSymbol::RISING)
+        .value("FALLING", WaveSemanticSymbol::FALLING)
+        .value("POSITIVE_STABLE", WaveSemanticSymbol::POSITIVE_STABLE)
+        .value("NEGATIVE_STABLE", WaveSemanticSymbol::NEGATIVE_STABLE)
+        .value("TEMPERATURE_LOW", WaveSemanticSymbol::TEMPERATURE_LOW)
+        .value("TEMPERATURE_HIGH", WaveSemanticSymbol::TEMPERATURE_HIGH)
+        .value("CONTEXT_ACTIVE", WaveSemanticSymbol::CONTEXT_ACTIVE)
+        .value("EDGE_ACTIVITY", WaveSemanticSymbol::EDGE_ACTIVITY)
+        .value("FEEDBACK_ACTIVITY", WaveSemanticSymbol::FEEDBACK_ACTIVITY);
+    py::class_<WaveSemanticToken>(m, "WaveSemanticToken")
+        .def_readonly("tick", &WaveSemanticToken::tick)
+        .def_readonly("node", &WaveSemanticToken::node)
+        .def_readonly("symbol", &WaveSemanticToken::symbol)
+        .def_readonly("magnitude", &WaveSemanticToken::magnitude);
+    py::class_<WaveSemanticTokenizer>(m, "WaveSemanticTokenizer")
+        .def(py::init<>())
+        .def("tokenize", &WaveSemanticTokenizer::tokenize)
+        .def("fingerprint", &WaveSemanticTokenizer::fingerprint);
+    py::class_<WaveControlPolicy>(m, "WaveControlPolicy")
+        .def(py::init<>())
+        .def("decide", [](const WaveControlPolicy& policy, const WaveTrace& trace, bool enabled) {
+            return policy.decide(trace, enabled);
+        }, py::arg("trace"), py::arg("enabled") = false);
 
     py::enum_<WaveTrainer::ActivationKind>(m, "WaveActivationKind")
         .value("TANH_POLYNOMIAL", WaveTrainer::ActivationKind::TANH_POLYNOMIAL)
@@ -176,6 +243,7 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("max_flow", &InferenceResult::max_flow)
         .def_readonly("path_bottleneck", &InferenceResult::path_bottleneck)
         .def_readonly("wave_temperature", &InferenceResult::wave_temperature)
+        .def_readonly("wave_control_decision", &InferenceResult::wave_control_decision)
         .def_readonly("wave_trace", &InferenceResult::wave_trace)
         .def_readonly("optimal_path", &InferenceResult::optimal_path)
         .def_readonly("time_ray", &InferenceResult::time_ray)
@@ -355,9 +423,8 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def("has_wave_trainer", &AEEnginePipeline::has_wave_trainer)
         .def("extract_features", &AEEnginePipeline::extract_features,
              py::arg("query"), py::arg("target_hint") = -1)
-        .def("infer", &AEEnginePipeline::infer,
-             py::arg("query"),
-             py::arg("target_hint") = -1,
+        .def("infer_with_control", &AEEnginePipeline::infer_with_control,
+             py::arg("query"), py::arg("context"),
              py::arg("run_time_ray_async") = true)
         .def("thought_graph", &AEEnginePipeline::thought_graph,
              py::return_value_policy::reference_internal)
