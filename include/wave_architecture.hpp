@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -71,7 +72,7 @@ public:
                 }
                 for (NodeId node = begin + 1; node < output; ++node) {
                     const NodeId cross_destination = node % 2 == begin % 2 ? node + 1 : node + 3;
-                    if (cross_destination < output) connect(node, cross_destination, 0.05F, false);
+                    if (cross_destination < output) connect(node, cross_destination, std::numeric_limits<float>::min(), false);
                 }
                 connect(output - 1, output, 0.75F, false);
                 connect(output - 2, output, 0.7F, false);

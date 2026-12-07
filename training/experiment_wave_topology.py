@@ -17,11 +17,11 @@ from pathlib import Path
 import ae_mind_pybind as ae
 
 NODES = 8
-TICKS = 48
-TRAIN_COUNT = 24
-VAL_COUNT = 24
+TICKS = 128
+TRAIN_COUNT = 48
+VAL_COUNT = 48
 TEACHER_D1 = 0.35
-TEACHER_D2 = -0.18
+TEACHER_D2 = -0.18  # raw parameter; effective d2 is tanh(raw) / 8
 EDGE_WEIGHT = 0.72
 CROSS_WEIGHT = 0.05
 
@@ -139,17 +139,42 @@ def run(args):
                 # controls which coefficients SGD is allowed to retain.
                 all_results.append(train_one(cross_lane, d_mode, seed, args.epochs,
                                              args.rate, train, validation))
-    return {"experiment": "parallel_wave_cross_lane_ablation", "version": 1,
+    grouped = {}
+    for result in all_results:
+        key = (result["cross_lane_weight"], result["d_mode"])
+        grouped.setdefault(key, []).append(result)
+    summary = []
+    for (cross, mode), values in sorted(grouped.items()):
+        losses = [v["final"]["validation"]["loss"] for v in values
+                  if v["final"]["validation"]["loss"] is not None]
+        train_losses = [v["final"]["train"]["loss"] for v in values
+                        if v["final"]["train"]["loss"] is not None]
+        summary.append({
+            "cross_lane_weight": cross,
+            "d_mode": mode,
+            "train_loss_mean": statistics.fmean(train_losses) if train_losses else None,
+            "train_loss_std": statistics.stdev(train_losses) if len(train_losses) > 1 else None,
+            "validation_loss_mean": statistics.fmean(losses) if losses else None,
+            "validation_loss_std": statistics.stdev(losses) if len(losses) > 1 else None,
+            "unstable_runs": sum(v["unstable"] for v in values),
+            "nonfinite_samples_total": sum(v["final"]["validation"]["nonfinite_samples"] for v in values),
+            "validation_loss_spikes_total": sum(v["validation_loss_spikes_gt_2x"] for v in values),
+        })
+    return {"experiment": "parallel_wave_cross_lane_ablation", "version": 2,
             "synthetic": True, "seeds": args.seeds, "ticks": TICKS,
             "train_count": args.train_count, "validation_count": args.val_count,
-            "teacher": {"cross_lane_weight": CROSS_WEIGHT, "d1": TEACHER_D1, "d2": TEACHER_D2},
-            "results": all_results}
+            "teacher": {"cross_lane_weight": CROSS_WEIGHT, "raw_d1": TEACHER_D1,
+                        "raw_d2": TEACHER_D2, "effective_d1": math.tanh(TEACHER_D1),
+                        "effective_d2": math.tanh(TEACHER_D2) / 8.0},
+            "parameterization": {"d1_effective": "tanh(raw_d1)",
+                                 "d2_effective": "tanh(raw_d2)/8"},
+            "summary": summary, "results": all_results}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, nargs="+", default=[11, 22, 33])
-    parser.add_argument("--epochs", type=int, default=50)
+    parser.add_argument("--epochs", type=int, default=75)
     parser.add_argument("--rate", type=float, default=0.002)
     parser.add_argument("--train-count", type=int, default=TRAIN_COUNT)
     parser.add_argument("--val-count", type=int, default=VAL_COUNT)

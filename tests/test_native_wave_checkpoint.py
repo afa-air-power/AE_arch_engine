@@ -43,7 +43,7 @@ def test_checkpoint_preserves_raw_derivatives(tmp_path):
     assert restored.second_derivative_coefficients == [-2.0]
     import math
     assert restored.predict([[0.5], [0.2]])[0] == pytest.approx(
-        0.2 - 0.5 * (math.tanh(3.0) + math.tanh(-2.0)))
+        0.2 - 0.5 * (math.tanh(3.0) + math.tanh(-2.0) / 8.0))
 
 
 def test_load_legacy_checkpoint(tmp_path):

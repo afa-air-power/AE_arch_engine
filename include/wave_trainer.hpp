@@ -131,7 +131,7 @@ public:
                     double x = base(activation_kinds[node], tick.effective_input[i]).first, power = 1, y = 0;
                     for (double c : coefficients[node]) { y += c * power; power *= x; }
                     tick.raw[i] = y;
-                    double value = damping * (y - std::tanh(derivative_coefficients[node]) * (raw_previous[i] - raw_older[i]) - std::tanh(second_derivative_coefficients[node]) * (raw_previous[i] - 2.0 * raw_older[i] + raw_oldest[i]));
+                    double value = damping * (y - std::tanh(derivative_coefficients[node]) * (raw_previous[i] - raw_older[i]) - (std::tanh(second_derivative_coefficients[node]) / 8.0) * (raw_previous[i] - 2.0 * raw_older[i] + raw_oldest[i]));
                     raw_oldest[i] = raw_older[i];
                     raw_older[i] = raw_previous[i]; raw_previous[i] = y;
                     if (first_derivative_limit > 0 || second_derivative_limit > 0) {
@@ -227,7 +227,7 @@ public:
                 double older_raw = t > 1 ? run.ticks[t - 2].raw[i] : 0.0;
                 double oldest_raw = t > 2 ? run.ticks[t - 3].raw[i] : 0.0;
                 const double d1 = std::tanh(derivative_coefficients[node]);
-                const double d2 = std::tanh(second_derivative_coefficients[node]);
+                const double d2 = std::tanh(second_derivative_coefficients[node]) / 8.0;
                 double delta = damping * (raw - d1 * (prior_raw - older_raw) - d2 * (prior_raw - 2.0 * older_raw + oldest_raw)) - previous;
                 double second_branch = 1.0, first_branch = 1.0;
                 if (second_derivative_limit > 0) {
@@ -244,7 +244,7 @@ public:
                 carry_state[i] = next_carry_state;
                 carry_delta[i] = next_carry_delta;
                 g.derivative_coefficients[node] -= raw_gradient * damping * (prior_raw - older_raw) * (1.0 - d1 * d1);
-                g.second_derivative_coefficients[node] -= raw_gradient * damping * (prior_raw - 2.0 * older_raw + oldest_raw) * (1.0 - d2 * d2);
+                g.second_derivative_coefficients[node] -= raw_gradient * damping * (prior_raw - 2.0 * older_raw + oldest_raw) * (1.0 - 64.0 * d2 * d2) / 8.0;
                 if (t) raw_adj[t - 1][i] -= raw_gradient * damping * (d1 + d2);
                 if (t > 1) raw_adj[t - 2][i] += raw_gradient * damping * (d1 + 2.0 * d2);
                 if (t > 2) raw_adj[t - 3][i] -= raw_gradient * damping * d2;

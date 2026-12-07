@@ -64,8 +64,8 @@ The two finite differences use a unit tick; raw history before the sequence is
 zero and reset clears it. The stored per-neuron parameters
 `derivative_coefficients` and `second_derivative_coefficients` are raw, shared
 across components, and default to zero. The effective coefficients are
-`d1 = tanh(raw_d1)` and `d2 = tanh(raw_d2)`, in [-1, 1]; BPTT includes the
-corresponding `1 - tanh(raw)^2` factors. Existing stored values are interpreted
+`d1 = tanh(raw_d1)` and `d2 = tanh(raw_d2) / 8`, in [-1, 1] and [-1/8, 1/8]; BPTT includes the
+corresponding `1 - tanh(raw_d1)^2` and `(1 - tanh(raw_d2)^2) / 8` factors. Existing stored values are interpreted
 as raw without conversion, so nonzero effective values change. Damping is applied to `x_t`, then the existing
 output derivative limits are applied. History records raw activations even on
 inactive ticks and is independent of those limits. Existing propagation gating

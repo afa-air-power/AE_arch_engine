@@ -96,7 +96,7 @@ int main() {
                     bool found = false;
                     for (const auto& edge : sample.connections()) {
                         if (edge.source == node && edge.destination == destination) {
-                            assert(edge.weight == 0.05F && !edge.feedback);
+                            assert(edge.weight == std::numeric_limits<float>::min() && !edge.feedback);
                             found = true;
                         }
                     }

@@ -51,7 +51,7 @@ static void cross_lane_weights_are_trainable() {
         }
     }
     assert(cross_index < trainer.edges.size());
-    assert(trainer.edges[cross_index].weight == static_cast<float>(0.05F));
+    assert(trainer.edges[cross_index].weight == std::numeric_limits<float>::min());
     const std::vector<WaveTrainer::Vector> input = {{0, 0.8, 0, 0, 0, 0, 0, 0},
                                                      {0, 0, 0, 0, 0, 0, 0, 0}};
     const WaveTrainer::Vector target = {0, 0, 0, 0, 0.4, 0, 0, 0};
@@ -350,12 +350,13 @@ static void bounded_derivatives() {
                 double older = t > 1 ? result.ticks[t-2].raw[c] : 0;
                 double oldest = t > 2 ? result.ticks[t-3].raw[c] : 0;
                 double expected = result.ticks[t].raw[c] - std::tanh(raw) * (prior - older)
-                                  - std::tanh(-raw) * (prior - 2 * older + oldest);
+                                  - (std::tanh(-raw) / 8.0) * (prior - 2 * older + oldest);
                 assert(std::abs(result.ticks[t].state[c] - expected) < 1e-12);
                 assert(std::abs(core.value(0)[c] - expected) < 1e-6);
             }
         }
         assert(std::abs(std::tanh(raw)) <= 1.0);
+        assert(std::abs(std::tanh(-raw) / 8.0) <= 0.125);
         auto g = m.backward(input, target);
         auto check = [&](double& v, double expected) {
             double old = v, h = 1e-5;

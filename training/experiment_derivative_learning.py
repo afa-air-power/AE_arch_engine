@@ -48,7 +48,7 @@ def metrics(m, samples):
             raw = sum(v * x ** k for k, v in enumerate(c))
             p, q, r = raw_history
             value = m.damping * (raw - math.tanh(m.derivative_coefficients[0]) * (p - q)
-                                 - math.tanh(m.second_derivative_coefficients[0]) * (p - 2*q + r))
+                                 - (math.tanh(m.second_derivative_coefficients[0]) / 8.0) * (p - 2*q + r))
             delta = value - previous
             second_hits += abs(delta - previous_delta) >= SECOND_LIMIT
             delta = max(previous_delta - SECOND_LIMIT, min(previous_delta + SECOND_LIMIT, delta))

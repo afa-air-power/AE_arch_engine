@@ -367,7 +367,7 @@ public:
                              : 0.0F);
                     const std::size_t i = offset + component;
                     Scalar raw = activations_[source](input);
-                    Scalar value = (raw - std::tanh(derivative_coefficients_[source]) * (raw_previous_[i] - raw_older_[i]) - std::tanh(second_derivative_coefficients_[source]) * (raw_previous_[i] - 2.0F * raw_older_[i] + raw_oldest_[i])) * parameters_.damping;
+                    Scalar value = (raw - std::tanh(derivative_coefficients_[source]) * (raw_previous_[i] - raw_older_[i]) - (std::tanh(second_derivative_coefficients_[source]) / 8.0F) * (raw_previous_[i] - 2.0F * raw_older_[i] + raw_oldest_[i])) * parameters_.damping;
                     raw_oldest_[i] = raw_older_[i];
                     raw_older_[i] = raw_previous_[i];
                     raw_previous_[i] = raw;

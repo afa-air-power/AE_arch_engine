@@ -21,8 +21,8 @@ def test_render_describes_default_topology():
     assert "feedback" in text
     assert "n0 -->|0.75 lane A| n1" in text
     assert "n0 -->|0.7 lane B| n2" in text
-    assert "n1 -->|0.05 cross-lane| n4" in text
-    assert "n2 -->|0.05 cross-lane| n3" in text
+    assert "n1 -->|1.175494e-38 cross-lane| n4" in text
+    assert "n2 -->|1.175494e-38 cross-lane| n3" in text
     assert "n3 -->|0.05 cross-lane| n6" not in text
     assert "n4 -->|0.05 cross-lane| n5" not in text
     assert "n3 -->|0.7 merge| n5" in text
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
             expected = {(int(a), int(b), round(float(weight), 4), bool(int(feedback)))
                         for a, b, weight, feedback in map(str.split, output.splitlines())}
             text = diagram.render(nodes, group_size)
-            pattern = r"n(\d+) (-->|-\.->)\|([\d.]+) [^|]+\| n(\d+)"
+            pattern = r"n(\d+) (-->|-\.->)\|([\d.eE+-]+) [^|]+\| n(\d+)"
             actual = {(int(a), int(b), round(float(weight), 4), arrow == "-.->")
                       for a, arrow, weight, b in re.findall(pattern, text)}
             assert actual == expected, (nodes, group_size, expected - actual, actual - expected)
