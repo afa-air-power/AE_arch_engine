@@ -142,7 +142,10 @@ def build_triz_dataset(cases: Iterable[Mapping[str, Any]], *, dimension: int = 6
 
 
 def load_cases(path: str | Path) -> list[dict[str, Any]]:
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    path = Path(path)
+    if path.suffix == ".jsonl":
+        return load_triz_cases(path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
     cases = payload.get("cases", payload.get("samples")) if isinstance(payload, dict) else payload
     if not isinstance(cases, list):
         raise ValueError("TRIZ JSON must be a list or contain cases/samples")

@@ -36,7 +36,7 @@ feature/target helper, но production-команда использует C++-�
 После сборки pybind-модуля:
 
 ```bash
-PYTHONPATH=build python -m training.triz_wave_teacher cases.json \
+PYTHONPATH=build:. python -m training.triz_wave_teacher data/triz/triz_cases.jsonl \
   --checkpoint checkpoints/triz_teacher.v1.json \
   --report reports/triz_teacher.v1.json \
   --dimension 64 --epochs 50 --seed 2025

@@ -23,6 +23,7 @@
 | Проверить интеграцию | `tests/` и [Тесты](#тесты) |
 | Запустить text → text E2E через ControlContext | `tools/e2e_text_control.py`, `docs/e2e_text_control.md` |
 | Настроить benchmark и безопасный перебор | `include/config.h`, `docs/CONFIG_BENCHMARK.md` |
+| Обучить TRIZ teacher на признаках AE | `data/triz/triz_cases.jsonl`, `training/triz_wave_teacher.py`, `docs/TRIZ_WAVE_TRAINING.md` |
 | Найти архитектурные решения | `docs/adr/README.md` |
 
 ## Быстрый старт
