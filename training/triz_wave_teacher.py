@@ -21,9 +21,6 @@ from .wave_wrapper import WaveDataset, WaveExample, WaveWrapper
 from .triz_dataset import load_triz_cases, principle_targets, split_cases, vectorize_cases
 
 _SPLITS = ("train", "val", "test")
-# Eight output channels group the 40 classical principles into stable, coarse
-# teacher targets. The grouping is a training interface, not a TRIZ taxonomy.
-PRINCIPLE_GROUPS = tuple(tuple(range(start, start + 5)) for start in range(1, 41, 5))
 _WORD = re.compile(r"[\w]+", re.UNICODE)
 
 
@@ -133,7 +130,8 @@ def build_triz_dataset(cases: Iterable[Mapping[str, Any]], *, dimension: int = 6
         # Preserve the non-hash semantic features; avoid intent/centroid identity.
         vector = features[56:96] + features[96:112] + [0.0] * 8
         labels = set(case["expected_principle_ids"])
-        target = [0.0] * 56 + [float(any(p in labels for p in group)) for group in PRINCIPLE_GROUPS]
+        target = [0.0] * 56 + [float(any(p in labels for p in range(start, start + 5)))
+                                for start in range(1, 41, 5)]
         mask = [0.0] * 56 + [1.0] * 8
         records.append(WaveExample(inputs=(tuple(vector),), target=tuple(target),
                                    mask=tuple(mask), split="val" if case["split"] == "validation" else case["split"],
