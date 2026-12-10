@@ -1,0 +1,41 @@
+{
+  "checkpoint": "/tmp/opencode/triz_teacher.v1.json",
+  "dimension": 64,
+  "epochs_completed": 12,
+  "format": "ae.triz_wave_teacher_report",
+  "leakage_controls": [
+    "features and targets are case-local deterministic rules",
+    "only train split is passed to WaveTrainer",
+    "validation/test are evaluated without updates"
+  ],
+  "metrics": {
+    "test": {
+      "count": 8,
+      "loss": 0.6596633404433558,
+      "mse": 0.02061447938885487,
+      "rmse": 0.14357743342480694
+    },
+    "train": {
+      "count": 42,
+      "loss": 0.681934627958939,
+      "mse": 0.021310457123716844,
+      "rmse": 0.1459810163127961
+    },
+    "val": {
+      "count": 10,
+      "loss": 0.6678531304688364,
+      "mse": 0.02087041032715114,
+      "rmse": 0.14446594867701917
+    }
+  },
+  "sample_count": 60,
+  "seed": 2025,
+  "split_counts": {
+    "test": 8,
+    "train": 42,
+    "val": 10
+  },
+  "synthetic_teacher": true,
+  "teacher": "deterministic-triz-v1",
+  "version": 1
+}

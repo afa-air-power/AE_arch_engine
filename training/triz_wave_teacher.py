@@ -139,6 +139,22 @@ def build_triz_dataset(cases: Iterable[Mapping[str, Any]], *, dimension: int = 6
     return WaveDataset(tuple(records))
 
 
+def triz_group_scores(case: Mapping[str, Any], checkpoint: str | Path,
+                      *, feature_extractor: Any = None) -> list[float]:
+    """Run the trained native teacher and return eight unverified group scores."""
+    if feature_extractor is None:
+        from .ae_features import AlgorithmFeatureExtractor
+        feature_extractor = AlgorithmFeatureExtractor(rag_nodes=128)
+    query = " ".join([case["problem"], case["contradiction"]["improves"],
+                      case["contradiction"]["worsens"], *case["conditions"],
+                      *case["constraints"]])
+    features = [float(x) for x in feature_extractor.extract(query)]
+    vector = features[56:96] + features[96:112] + [0.0] * 8
+    model = WaveWrapper.load(checkpoint).model
+    prediction = model.predict([vector])
+    return [float(max(-1.0, min(1.0, value))) for value in prediction[-8:]]
+
+
 def load_cases(path: str | Path) -> list[dict[str, Any]]:
     path = Path(path)
     if path.suffix == ".jsonl":

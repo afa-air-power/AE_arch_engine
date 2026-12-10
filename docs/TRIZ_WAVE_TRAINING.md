@@ -50,6 +50,19 @@ validation и test используются только для остановк
 формат `ae.triz_wave_teacher_report`, содержит размеры split, метрики, число
 эпох и явные leakage controls.
 
+Checkpoint уже сохранён в репозитории как
+`checkpoints/triz/triz-wave-teacher.v1.json`, а отчёт — в
+`reports/triz/triz-wave-teacher.v1.report.json`. Получить кандидаты можно так:
+
+```bash
+PYTHONPATH=build:. python tools/triz_infer.py \
+  "Уменьшить задержку без роста памяти" \
+  --improves latency --worsens memory --json
+```
+
+Ответ всегда имеет статус `unverified`: группы являются кандидатами для
+дальнейшего TRIZ-анализа, не рекомендацией и не доказательством применимости.
 Это небольшой baseline для проверки training plumbing. Для production TRIZ
 teacher необходимо заменить deterministic target на проверенные экспертные
-annotations, сохранив раздельные split и тот же контроль утечки.
+annotations и результаты экспериментов, сохранив раздельные split и тот же
+контроль утечки.
