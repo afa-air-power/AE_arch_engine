@@ -182,6 +182,8 @@ ctest --test-dir build --output-on-failure
 - `docs/LABELING.md` — ручная разметка корпусов.
 - `docs/LABELING_SCIENCE.md` — научный корпус и аудит разметки.
 - `docs/ACCURACY.md` — измерения точности и рекомендации.
+- `docs/SEMANTIC_QUALITY.md` — диагностический SemanticFrame и независимый протокол оценки.
+- `docs/REASONING_DESIGN.md` — opt-in TRIZ-эвристики, абстрагирование и критическая проверка гипотез.
 - `docs/adr/README.md` — индекс Architecture Decision Records.
 - `docs/NEURON_DIAGRAM.md` — генерируемая Mermaid-схема типичной wave-структуры нейронов и безопасное обновление через подключаемый hook.
 

@@ -234,7 +234,21 @@ PYBIND11_MODULE(ae_mind_pybind, m) {
         .def_readonly("context_command", &WaveTrace::context_command)
         .def_readonly("enabled", &WaveTrace::enabled);
 
+    py::enum_<SemanticEvidenceKind>(m, "SemanticEvidenceKind")
+        .value("NEGATION", SemanticEvidenceKind::negation)
+        .value("MODALITY", SemanticEvidenceKind::modality)
+        .value("TERM", SemanticEvidenceKind::term);
+    py::class_<SemanticEvidence>(m, "SemanticEvidence")
+        .def_readonly("kind", &SemanticEvidence::kind)
+        .def_readonly("normalized", &SemanticEvidence::normalized)
+        .def_readonly("begin", &SemanticEvidence::begin)
+        .def_readonly("end", &SemanticEvidence::end);
+    py::class_<SemanticFrame>(m, "SemanticFrame")
+        .def_readonly("evidence", &SemanticFrame::evidence);
+    m.def("parse_semantic_frame", &parse_semantic_frame, py::arg("text"));
+
     py::class_<InferenceResult>(m, "InferenceResult")
+        .def_readonly("semantic_frame", &InferenceResult::semantic_frame)
         .def_readonly("intent_vector", &InferenceResult::intent_vector)
         .def_readonly("sentence", &InferenceResult::sentence)
         .def_readonly("morpheme_mask", &InferenceResult::morpheme_mask)

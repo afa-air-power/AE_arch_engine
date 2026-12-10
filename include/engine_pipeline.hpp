@@ -7,6 +7,7 @@
 // ============================================================================
 
 #include "config.h"
+#include "semantic_frame.hpp"
 #include "algorithm_features.hpp"
 #include "dinitz_decoder.hpp"
 #include "lang/parser.hpp"
@@ -68,6 +69,7 @@ struct WaveTrace {
 };
 
 struct InferenceResult {
+    SemanticFrame semantic_frame;
     std::array<float, TaylorIntentKernel::INTENT_DIM> intent_vector{};
     lang::ParseResult morphology;
     MorphemicPatriciaTrie::SentenceAnalysis sentence;

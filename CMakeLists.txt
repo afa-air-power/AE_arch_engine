@@ -138,6 +138,10 @@ if(AE_BUILD_TESTS)
     target_link_libraries(ae_wave_control_bus_tests PRIVATE ae_mind1_core Threads::Threads)
     add_test(NAME AE_WaveControlBusTests COMMAND ae_wave_control_bus_tests)
 
+    add_executable(ae_semantic_frame_tests tests/test_semantic_frame.cpp)
+    target_link_libraries(ae_semantic_frame_tests PRIVATE ae_mind1_core Threads::Threads)
+    add_test(NAME AE_SemanticFrameTests COMMAND ae_semantic_frame_tests)
+
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(
@@ -195,7 +199,19 @@ if(AE_BUILD_TESTS)
             NAME AE_WaveVisualizationTests
             COMMAND ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_visualize_wave_experiment.py
         )
+        add_test(
+            NAME AE_SemanticQualityHarnessTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_semantic_quality.py
+        )
         if(AE_BUILD_PYBIND11)
+            add_test(
+                NAME AE_SemanticPipelineTests
+                COMMAND ${CMAKE_COMMAND} -E env
+                    "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>:${CMAKE_CURRENT_SOURCE_DIR}"
+                    ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_semantic_pipeline.py
+            )
             add_test(
                 NAME AE_NLRoundtripBaselineTests
                 COMMAND ${CMAKE_COMMAND} -E env

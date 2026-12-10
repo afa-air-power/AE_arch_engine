@@ -40,6 +40,8 @@ restored = response.from_json(json_text)
 response = response_from_graph(graph.run(inputs), "final", latency_ms=5.0)
 ```
 
+Успешный вызов `AEAgent` по умолчанию также остаётся `unverified`: выполнение
+ядра и собственный round-trip не подтверждают смысл или фактическую истинность.
 Для исходного AE-объекта без локальной проверки используйте
 `response_from_ae_output(output)`. Для импортов из source tree, где
 `ae_composition` может быть top-level модулем, допустим и

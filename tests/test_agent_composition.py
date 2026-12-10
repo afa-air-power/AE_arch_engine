@@ -5,12 +5,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1] / "bindings"))
 
 from ae_composition import (  # noqa: E402
+    AEAgent,
     AgentGraph,
     AgentResult,
     FunctionAgent,
     LLMAgent,
     OpenAICompatibleClient,
+    ReasoningAgent,
 )
+from reasoning_design import Condition, Contradiction, DesignProblem
 
 
 def test_dag_multiple_inputs_and_errors():
@@ -47,6 +50,31 @@ def test_cycle_rejected_and_llm_unverified():
     result = LLMAgent(FakeClient()).run({"input": "question"})
     assert result.ok and result.value == "answer"
     assert result.metadata["verified"] is False
+
+
+def test_ae_inference_is_not_factually_verified():
+    class FakeEngine:
+        def infer(self, query, target_hint):
+            return {"nl_text": "unverified"}
+
+    result = AEAgent(engine=FakeEngine()).run({"query": "test"})
+    assert result.ok
+    assert result.metadata["verified"] is False
+    assert result.to_response().status == "unverified"
+
+
+def test_reasoning_agent_is_opt_in_and_unverified():
+    problem = DesignProblem("Improve speed", Contradiction("speed", "memory"),
+                            conditions=(Condition.DEMAND_VARIES,))
+    disabled = ReasoningAgent().run({"design_problem": problem})
+    assert disabled.ok and disabled.value["analysis"]["hypotheses"] == ()
+    graph = AgentGraph().add_node("reasoning", ReasoningAgent(enabled=True))
+    result = graph.run({"design_problem": problem})["reasoning"]
+    assert result.ok and len(result.value["analysis"]["hypotheses"]) == 1
+    assert result.metadata["verified"] is False
+    assert result.to_response().status == "unverified"
+    assert '"hypothesis"' in result.to_response().to_json()
+    assert not ReasoningAgent(enabled=True).run({}).ok
 
 
 def test_openai_compatible_payload_without_network(monkeypatch):

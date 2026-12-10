@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import json
 import os
 from typing import Any, Callable, Mapping, Optional
@@ -80,10 +80,36 @@ class AEAgent(Agent):
         try:
             out = self.engine.infer(str(query), target_hint=int(inputs.get("target_hint", self.target_hint)))
             value = out.__dict__ if hasattr(out, "__dict__") else out
-            return AgentResult.success(value, agent="ae", verified=True,
-                                       verification_scope="AE engine output/trace only")
+            return AgentResult.success(value, agent="ae", verified=False,
+                                       verification_status="unverified",
+                                       verification_note="Successful inference does not verify semantic or factual correctness")
         except Exception as exc:
             return AgentResult.failure(f"AE inference failed: {type(exc).__name__}: {exc}", agent="ae")
+
+
+class ReasoningAgent(Agent):
+    """Opt-in design exploration; caller supplies a structured DesignProblem."""
+
+    def __init__(self, *, enabled: bool = False):
+        if not isinstance(enabled, bool):
+            raise ValueError("enabled must be a bool")
+        self.enabled = enabled
+
+    def run(self, inputs: Mapping[str, Any]) -> AgentResult:
+        try:
+            try:
+                from .reasoning_design import analyze
+            except ImportError:
+                from reasoning_design import analyze
+            problem = inputs.get("design_problem")
+            analysis = analyze(problem, enabled=self.enabled)
+            return AgentResult.success(
+                {"problem": asdict(problem), "analysis": asdict(analysis)},
+                agent="reasoning", verified=False, verification_status="unverified",
+                verification_note="User-provided evidence and generated hypotheses are not verified",
+            )
+        except (TypeError, ValueError) as exc:
+            return AgentResult.failure(f"Reasoning analysis failed: {exc}", agent="reasoning", verified=False)
 
 
 class OpenAICompatibleClient:

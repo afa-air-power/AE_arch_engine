@@ -521,6 +521,7 @@ InferenceResult AEEnginePipeline::infer_impl(std::string_view query,
     CoreSignals signals = compute_core_signals(query, target_hint, control, &request_graph);
 
     InferenceResult res{};
+    res.semantic_frame = parse_semantic_frame(query);
     res.morphology = std::move(signals.morphology);
     res.sentence = std::move(signals.sentence);
     res.intent_vector = signals.intent;

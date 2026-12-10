@@ -1,0 +1,9 @@
+{"id":"affirmative","category":"negation","text":"The door is open.","expected":{"negation_markers":[],"modality":"assertion","concepts":["door"]}}
+{"id":"not","category":"negation","text":"The door is not open.","expected":{"negation_markers":["not"],"modality":"assertion","concepts":["door"]}}
+{"id":"no","category":"negation","text":"There is no water.","expected":{"negation_markers":["no"],"modality":"assertion","concepts":["water"]}}
+{"id":"possible","category":"modality","text":"The door may open.","expected":{"negation_markers":[],"modality":"possibility","concepts":["door"]}}
+{"id":"required","category":"modality","text":"The door must open.","expected":{"negation_markers":[],"modality":"necessity","concepts":["door"]}}
+{"id":"question","category":"modality","text":"Is the door open?","expected":{"negation_markers":[],"modality":"question","concepts":["door"]}}
+{"id":"two_concepts","category":"concepts","text":"The cat sees the dog.","expected":{"negation_markers":[],"modality":"assertion","concepts":["cat","dog"]}}
+{"id":"repeated_concept","category":"concepts","text":"The cat sees another cat.","expected":{"negation_markers":[],"modality":"assertion","concepts":["cat"]}}
+{"id":"combined","category":"combined","text":"The cat may not see the dog.","expected":{"negation_markers":["not"],"modality":"possibility","concepts":["cat","dog"]}}
