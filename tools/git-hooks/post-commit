@@ -6,4 +6,9 @@ cd "$root" || exit 0
 python3 tools/training_ledger.py publish || echo "post-commit: pending ledger publish failed" >&2
 # Capture this commit for publication after the next commit.
 python3 tools/training_ledger.py capture || echo "post-commit: training ledger capture failed" >&2
+# Optional benchmark tuning. It never changes or rejects the commit.
+if [ "${AE_BENCH_POST_COMMIT:-0}" = "1" ]; then
+    python3 tools/config_benchmark.py --run || \
+        echo "post-commit: config benchmark failed (commit is kept)" >&2
+fi
 exit 0

@@ -8,7 +8,7 @@
 
 ```text
 AE_Arch_Engine/
-├── CMakeLists.txt                  # Конфигурация сборки CMake (C++23, libae_mind1.so, ae_bench, ae_tests, pybind11)
+├── CMakeLists.txt                  # C++23-сборка core/shared library, benchmark, набора C++-тестов и опционального pybind11/CTest
 ├── Makefile                        # Автономный Makefile для быстрой сборки без CMake
 ├── pyproject.toml                  # Метаданные Python-пакета обвязки
 ├── README.md                       # Краткий указатель на документацию
@@ -51,8 +51,10 @@ AE_Arch_Engine/
 │   ├── slm_bridge.py               # Оркестратор верифицированного AST-промпта для локальной SLM 1.5B–3B
 │   └── pybind_module.cpp           # Опциональный нативный модуль pybind11 (ae_mind_pybind)
 └── tests/
-    ├── test_ae_core.cpp            # Модульные тесты C++23 ядра и C ABI
-    └── test_bindings.py            # Интеграционные тесты Python-обвязки и SLM-моста
+    ├── test_ae_core.cpp            # Базовые тесты C++23 ядра и C ABI
+    ├── test_wave_*.cpp             # WaveTrainer, архитектура, динамика и control bus
+    ├── test_*.py                   # Python-контракты, обучение, E2E и benchmark
+    └── ...                         # Полный состав регистрируется в CMakeLists.txt
 ```
 
 ## Сборка через CMake
@@ -133,8 +135,11 @@ Linux 7.3.4 x86_64, сборка `Release` с `-O3 -march=native`, один по
   поиск по холодному mmap.
 - Русский парсер примерно в 8 раз медленнее английского на этих строках из-за
   большего числа слов и более длинных морфемных цепочек, а не из-за словаря.
-- Тесты после сборки: `ctest --test-dir build --output-on-failure` — 2/2
-  (C++23 ядро и Python-обвязка), ~0.3 с.
+- После сборки состав CTest зависит от опций и наличия Python: базовая конфигурация
+  включает C++-тесты и Python-контракты, `AE_BUILD_PYBIND11=ON` добавляет binding,
+  wave/E2E и предметные benchmark-тесты, а `AE_ENABLE_HIP_TESTS=ON` — HIP smoke test.
+  Канонический список находится в `CMakeLists.txt`; запускайте
+  `ctest --test-dir build --output-on-failure`.
 
 ## Общий интерфейс языков
 

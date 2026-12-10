@@ -34,7 +34,7 @@ double get_current_rss_mb() {
 }
 
 template <typename Fn>
-double measure_ns_per_call(Fn&& fn, int iterations, int repeats = 5) {
+double measure_ns_per_call(Fn&& fn, int iterations, int repeats = AE_CONFIG_BENCH_REPEATS) {
     std::vector<double> runs;
     runs.reserve(static_cast<std::size_t>(repeats));
     for (int r = 0; r < repeats; ++r) {
@@ -60,7 +60,7 @@ double percentile(std::vector<double> samples, double p) {
 }
 
 void print_line(const char* label, double ns_per_call) {
-    std::cout << std::left << std::setw(42) << label << std::right << std::fixed
+    std::cout << std::left << std::setw(AE_CONFIG_BENCHLINE_WIDTH) << label << std::right << std::fixed
               << std::setprecision(2) << std::setw(12) << ns_per_call << " ns/call"
               << "   " << std::setw(12)
               << (ns_per_call > 0.0 ? 1e9 / ns_per_call : 0.0) << " ops/s\n";
@@ -88,7 +88,7 @@ int main() {
         sample_input[i] = -0.8f + 0.05f * static_cast<float>(i);
     }
 
-    constexpr int KERNEL_ITERS = 100000;
+    constexpr int KERNEL_ITERS = AE_CONFIG_BENCH_KERNEL_ITERS;
     const double taylor_ns = measure_ns_per_call(
         [&](int it) {
             sample_input[0] = static_cast<float>(it & 15) * 0.05f;
@@ -113,12 +113,13 @@ int main() {
     // [2] End-to-end pipeline construction (Mega RAG 50k + centroid index)
     // ---------------------------------------------------------------------
     const auto construct_t0 = Clock::now();
-    AEEnginePipeline engine(50000, 6);
+    AEEnginePipeline engine(AE_CONFIG_BENCH_RAG_NODES, AE_CONFIG_BENCH_RAG_AVG_DEGREE);
     const auto construct_t1 = Clock::now();
     const double construct_ms = duration<double, std::milli>(construct_t1 - construct_t0).count();
 
     std::cout << "[2] Pipeline cold start\n";
-    std::cout << "    AEEnginePipeline(rag_nodes=50000, degree=6) : " << construct_ms
+    std::cout << "    AEEnginePipeline(rag_nodes=" << AE_CONFIG_BENCH_RAG_NODES
+              << ", degree=" << AE_CONFIG_BENCH_RAG_AVG_DEGREE << ") : " << construct_ms
               << " ms (includes mmap CSR + centroid decomposition)\n\n";
 
     // ---------------------------------------------------------------------
@@ -137,7 +138,7 @@ int main() {
             auto [mask, matched] = engine.trie().compile_morpheme_mask(q, zero_intent);
             g_sink_u64 += mask + static_cast<std::uint64_t>(matched);
         },
-        200000);
+        AE_CONFIG_BENCH_TRIE_ITERS);
 
     std::cout << "[3] Morphemic Trie (1804 morphemes / 2580 nodes)\n";
     print_line("    compile_morpheme_mask", trie_ns);
@@ -158,12 +159,12 @@ int main() {
         "int main() { for (int i = 0; i < 10; ++i) { sum += i; } return 0; }";
 
     const double ru_ns = measure_ns_per_call(
-        [&](int) { g_sink_u64 += ru_parser.parse(ru_text).morphemes.size(); }, 20000);
+        [&](int) { g_sink_u64 += ru_parser.parse(ru_text).morphemes.size(); }, AE_CONFIG_BENCH_PARSER_ITERS);
     const double en_ns = measure_ns_per_call(
-        [&](int) { g_sink_u64 += en_parser.parse(en_text).morphemes.size(); }, 20000);
+        [&](int) { g_sink_u64 += en_parser.parse(en_text).morphemes.size(); }, AE_CONFIG_BENCH_PARSER_ITERS);
     const double code_ns = measure_ns_per_call(
         [&](int) { g_sink_u64 += code_parser.parse(code_text).meaning_tree.children.size(); },
-        20000);
+        AE_CONFIG_BENCH_PARSER_ITERS);
 
     std::cout << "[4] Language parsers\n";
     print_line("    ru::Parser (22 words)", ru_ns);
@@ -174,16 +175,17 @@ int main() {
     // ---------------------------------------------------------------------
     // [5] Mega RAG centroid lookup (mmap CSR, O(depth) climb)
     // ---------------------------------------------------------------------
-    MegaRAGCentroidGraph rag(50000, 6);
+    MegaRAGCentroidGraph rag(AE_CONFIG_BENCH_RAG_NODES, AE_CONFIG_BENCH_RAG_AVG_DEGREE);
     rag.build_centroid_index();
     const double centroid_ns = measure_ns_per_call(
         [&](int it) {
             auto [cid, hops] = rag.locate_centroid_cluster(it % rag.n_nodes);
             g_sink_u64 += static_cast<std::uint64_t>(cid + hops);
         },
-        1000000);
+        AE_CONFIG_BENCH_CENTROID_ITERS);
 
-    std::cout << "[5] Mega RAG (50k nodes, 6 avg degree)\n";
+    std::cout << "[5] Mega RAG (" << AE_CONFIG_BENCH_RAG_NODES << " nodes, "
+              << AE_CONFIG_BENCH_RAG_AVG_DEGREE << " avg degree)\n";
     std::cout << "    CSR mmap footprint                       : " << std::fixed
               << std::setprecision(1)
               << (static_cast<double>(rag.mmap_bytes) / (1024.0 * 1024.0)) << " MB\n";
@@ -200,13 +202,13 @@ int main() {
                 engine.thought_graph().query_path_binup(it % NODES, (it * 7 + 13) % NODES);
             g_sink_u64 += static_cast<std::uint64_t>(lca + weight);
         },
-        1000000);
+        AE_CONFIG_BENCH_LCA_ITERS);
     const double reroot_ns = measure_ns_per_call(
         [&](int it) { engine.reroot_thought_graph(1 + it % (NODES - 1)); },
-        200000);
+        AE_CONFIG_BENCH_REROOT_ITERS);
     engine.reroot_thought_graph(0); // restore the canonical root for later stages
 
-    std::cout << "[6] Thought Graph (64 nodes, Kruskal DSU + BINUP LCA)\n";
+    std::cout << "[6] Thought Graph (" << NODES << " nodes, Kruskal DSU + BINUP LCA)\n";
     print_line("    query_path_binup", lca_ns);
     print_line("    reroot (full up/depth rebuild)", reroot_ns);
     std::cout << '\n';
@@ -225,9 +227,9 @@ int main() {
             decoder.apply_boolean_mask_and_reset(mask);
             g_sink_u64 += static_cast<std::uint64_t>(decoder.max_flow(0, NODES - 1));
         },
-        200000);
+        AE_CONFIG_BENCH_DINITZ_ITERS);
 
-    std::cout << "[7] Dinitz Graph Decoder (64 vertices, "
+    std::cout << "[7] Dinitz Graph Decoder (" << NODES << " vertices, "
               << decoder.edge_count << " directed edges)\n";
     print_line("    mask reset + max_flow", dinitz_ns);
     std::cout << '\n';
@@ -238,15 +240,15 @@ int main() {
     constexpr std::string_view query =
         "переподключение графа мыслей к центроидному дереву памяти и генерация аст токенов";
     ae::mind::ControlContext context;
-    context.rag_target_hint = 14158;
+    context.rag_target_hint = AE_CONFIG_BENCH_TARGET_HINT;
     const auto result = engine.infer_with_control(query, context, true);
 
-    constexpr int PIPELINE_ITERS = 2000;
+    constexpr int PIPELINE_ITERS = AE_CONFIG_BENCH_PIPELINE_SYNC_ITERS;
     std::vector<double> sync_us;
     std::vector<double> async_us;
     std::vector<double> core_us;
     sync_us.reserve(PIPELINE_ITERS);
-    async_us.reserve(500);
+    async_us.reserve(AE_CONFIG_BENCH_PIPELINE_ASYNC_ITERS);
     core_us.reserve(PIPELINE_ITERS);
     for (int i = 0; i < PIPELINE_ITERS; ++i) {
         auto t0 = Clock::now();
@@ -256,7 +258,7 @@ int main() {
         core_us.push_back(r.latency_us);
         g_sink_f += r.intent_vector[0];
     }
-    for (int i = 0; i < 500; ++i) {
+    for (int i = 0; i < AE_CONFIG_BENCH_PIPELINE_ASYNC_ITERS; ++i) {
         auto t0 = Clock::now();
         auto r = engine.infer_with_control(query, context, true);
         auto t1 = Clock::now();

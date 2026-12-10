@@ -22,6 +22,7 @@
 | Посмотреть результаты эксперимента | `docs/derivative_learning_experiment.md` |
 | Проверить интеграцию | `tests/` и [Тесты](#тесты) |
 | Запустить text → text E2E через ControlContext | `tools/e2e_text_control.py`, `docs/e2e_text_control.md` |
+| Настроить benchmark и безопасный перебор | `include/config.h`, `docs/CONFIG_BENCHMARK.md` |
 | Найти архитектурные решения | `docs/adr/README.md` |
 
 ## Быстрый старт
@@ -45,6 +46,10 @@ make all
 make test
 make bench
 ```
+
+`make test` — сокращённый fallback-набор (core, ctypes/bindings, graph training и
+диаграмма), а не полный CTest-граф. Для wave-, checkpoint-, E2E-, benchmark- и
+HIP-проверок используйте CMake с нужными опциями и `ctest`.
 
 ### Python-тесты
 
@@ -161,7 +166,7 @@ ctest --test-dir build --output-on-failure
 - `test_wave_parameter_transfer.cpp` — перенос trainer → runtime;
 - `test_wave_runtime_integration.py` — интеграция с pipeline;
 - `test_native_wave_checkpoint.py` — checkpoint и совместимость версий;
-- `test_wave_*.cpp` — активации, осцилляции, пластичность и архитектура;
+- `test_wave_*.cpp` — активации, архитектура, trainer/BPTT, перенос параметров, plasticity, oscillation, shortcuts, correction, semantic tokenizer и control bus;
 - `test_ae_core.cpp` и Python-тесты — базовое ядро и bindings.
 
 Перед сравнением качества wave-моделей проверяйте независимую validation/test выборку. Сам факт снижения train loss или успешной загрузки checkpoint не доказывает полезность модели.

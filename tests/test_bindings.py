@@ -39,6 +39,17 @@ def main() -> None:
             assert tick["edges"], "trace must expose edge activity"
         assert "context_command" in res.wave_trace
 
+        controlled = engine.infer_controlled(
+            "граф знаний",
+            rag_target_hint=500,
+            dinitz_budget=100,
+            thought_root=8,
+            time_ray_window=4,
+            run_time_ray_async=False,
+        )
+        assert controlled.max_flow > 0
+        assert len(controlled.wave_trace["ticks"]) == 3
+
         engine.reroot(8)
         res_reroot = engine.infer("нейро граф мыслей", target_hint=500)
         assert ":root 8" in res_reroot.ast_prompt

@@ -6,6 +6,8 @@
 // ADR: docs/adr/0001-taylor-intent-kernel.md
 // ============================================================================
 
+#include "config.h"
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -62,7 +64,15 @@ struct TaylorIntentKernel {
         for (std::size_t i = 0; i < HIDDEN_DIM; ++i) {
             float sum = b1[i];
             const std::size_t row = i * INPUT_DIM;
-            for (std::size_t j = 0; j < INPUT_DIM; ++j) {
+            constexpr std::size_t UNROLL = AE_CONFIG_TAYLOR_UNROLL_FACTOR;
+            static_assert(UNROLL == 1 || UNROLL == 2 || UNROLL == 4 || UNROLL == 8);
+            std::size_t j = 0;
+            for (; j + UNROLL <= INPUT_DIM; j += UNROLL) {
+                for (std::size_t u = 0; u < UNROLL; ++u) {
+                    sum += W1[row + j + u] * x[j + u];
+                }
+            }
+            for (; j < INPUT_DIM; ++j) {
                 sum += W1[row + j] * x[j];
             }
             hidden[i] = taylor_gelu(sum);

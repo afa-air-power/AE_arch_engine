@@ -50,12 +50,15 @@
 
 **3. Модульные и контрактные тесты** (`tests/`):
 
-- `test_ae_core.cpp` — C++23 ядро и C ABI;
-- `test_bindings.py` — Python-обвязка и SLM-мост;
-- `test_ae_core.cpp`/`test_features.py` — признаки и датасет;
-- `test_graph_training.py` — контракт обучения;
+- `test_ae_core.cpp` и `test_wave_*.cpp` — C++23 core и wave-контракты;
+- `test_bindings.py` — C ABI/ctypes и SLM-мост;
+- `test_features.py`, `test_graph_training.py`, `test_corpus.py` — признаки,
+  датасеты и обучение;
 - `test_benchmarks.py` — запуск предметных наборов;
+- `test_response_contract.py` — контракт ответа; `test_e2e_text_control.py` и
+  wave runtime-тесты относятся к опциональному pybind11-контуру;
 - HIP smoke test регистрируется в CTest при `AE_ENABLE_HIP_TESTS=ON`.
+Полная регистрация и условия запуска находятся в `CMakeLists.txt`.
 
 ## Обоснование
 

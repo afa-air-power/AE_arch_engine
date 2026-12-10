@@ -8,8 +8,24 @@ from __future__ import annotations
 import ctypes
 from dataclasses import dataclass
 import json
+import os
 import pathlib
 from typing import Any, Dict, List, Optional
+
+
+class _CAEInferenceRequest(ctypes.Structure):
+    _fields_ = [
+        ("struct_size", ctypes.c_uint32),
+        ("version", ctypes.c_uint32),
+        ("query_utf8", ctypes.c_char_p),
+        ("rag_target_hint", ctypes.c_int32),
+        ("dinitz_budget", ctypes.c_int32),
+        ("dinitz_threshold", ctypes.c_int32),
+        ("thought_root", ctypes.c_int32),
+        ("time_ray_window", ctypes.c_int32),
+        ("run_time_ray_async", ctypes.c_uint8),
+        ("reserved", ctypes.c_uint8 * 7),
+    ]
 
 
 class _CAEInferenceMetrics(ctypes.Structure):
@@ -86,7 +102,7 @@ class AEArchEngine:
         # ADR-0011: docs/adr/0011-c-abi-and-python-bindings.md
         # libae_mind1.so + ctypes; pybind11 не требуется.
         self._lib_path = self._resolve_lib_path(lib_path)
-        self._lib = ctypes.CDLL(str(self._lib_path))
+        self._lib = ctypes.CDLL(str(self._lib_path), mode=getattr(os, "RTLD_LOCAL", 0))
         self._configure_signatures()
         self._handle = self._lib.ae_engine_create(rag_nodes, rag_avg_degree)
         if not self._handle:
@@ -99,12 +115,16 @@ class AEArchEngine:
             if p.exists():
                 return p
         here = pathlib.Path(__file__).resolve().parent
-        candidates = [
+        candidates = []
+        env_path = os.environ.get("AE_ENGINE_LIB")
+        if env_path:
+            candidates.append(pathlib.Path(env_path).expanduser())
+        candidates.extend([
             here.parent / "build" / "libae_mind1.so",
             here / "libae_mind1.so",
             pathlib.Path.cwd() / "build" / "libae_mind1.so",
             pathlib.Path.cwd() / "libae_mind1.so",
-        ]
+        ])
         for cand in candidates:
             if cand.exists():
                 return cand
@@ -132,6 +152,48 @@ class AEArchEngine:
             ctypes.POINTER(_CAEInferenceMetrics),
         ]
         self._lib.ae_engine_infer.restype = ctypes.c_int32
+        self._has_infer_v1 = hasattr(self._lib, "ae_engine_infer_v1")
+        if hasattr(self._lib, "ae_inference_metrics_size"):
+            self._lib.ae_inference_metrics_size.argtypes = []
+            self._lib.ae_inference_metrics_size.restype = ctypes.c_size_t
+            if self._lib.ae_inference_metrics_size() != ctypes.sizeof(_CAEInferenceMetrics):
+                raise RuntimeError("Incompatible C ABI metrics size")
+        if self._has_infer_v1:
+            if not all(hasattr(self._lib, name) for name in (
+                "ae_c_api_version", "ae_inference_request_size", "ae_inference_metrics_size",
+                "ae_inference_request_init",
+            )):
+                raise RuntimeError("Incomplete versioned C ABI")
+            self._lib.ae_c_api_version.argtypes = []
+            self._lib.ae_c_api_version.restype = ctypes.c_uint32
+            self._lib.ae_inference_request_size.argtypes = []
+            self._lib.ae_inference_request_size.restype = ctypes.c_size_t
+            if (self._lib.ae_c_api_version() != 1 or
+                    self._lib.ae_inference_request_size() != ctypes.sizeof(_CAEInferenceRequest)):
+                raise RuntimeError("Incompatible versioned C ABI")
+        self._has_copy_output = hasattr(self._lib, "ae_engine_copy_last_output")
+        if self._has_infer_v1:
+            self._lib.ae_engine_infer_v1.argtypes = [
+                ctypes.c_void_p,
+                ctypes.POINTER(_CAEInferenceRequest),
+                ctypes.POINTER(_CAEInferenceMetrics),
+            ]
+            self._lib.ae_engine_infer_v1.restype = ctypes.c_int32
+            self._lib.ae_inference_request_init.argtypes = [ctypes.POINTER(_CAEInferenceRequest)]
+            self._lib.ae_inference_request_init.restype = None
+        if self._has_copy_output:
+            self._lib.ae_engine_copy_last_output.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_int,
+                ctypes.c_void_p,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_size_t),
+            ]
+            self._lib.ae_engine_copy_last_output.restype = ctypes.c_int32
+        self._has_api_version = hasattr(self._lib, "ae_c_api_version")
+        if self._has_api_version:
+            self._lib.ae_c_api_version.argtypes = []
+            self._lib.ae_c_api_version.restype = ctypes.c_uint32
         self._lib.ae_engine_get_last_ast.argtypes = [ctypes.c_void_p]
         self._lib.ae_engine_get_last_ast.restype = ctypes.c_char_p
         self._lib.ae_engine_get_last_trace.argtypes = [ctypes.c_void_p]
@@ -167,18 +229,70 @@ class AEArchEngine:
         self._lib.ae_engine_reroot(self._handle, int(new_root))
 
     def infer(self, query: str, target_hint: int = -1) -> AEInferenceOutput:
-        # ADR-0010: docs/adr/0010-unified-pipeline.md
-        # ADR-0011: docs/adr/0011-c-abi-and-python-bindings.md
+        if not self._has_infer_v1:
+            return self.infer_legacy(query, target_hint)
+        return self.infer_controlled(query, rag_target_hint=target_hint)
+
+    def infer_legacy(self, query: str, target_hint: int = -1) -> AEInferenceOutput:
+        """Use the original stable `ae_engine_infer` entry point."""
         metrics = _CAEInferenceMetrics()
         rc = self._lib.ae_engine_infer(
-            self._handle,
-            query.encode("utf-8"),
-            int(target_hint),
-            ctypes.byref(metrics),
+            self._handle, query.encode("utf-8"), int(target_hint), ctypes.byref(metrics)
         )
         if rc != 0:
             raise RuntimeError(f"ae_engine_infer failed with status {rc}")
+        return self._decode_result(query, metrics)
 
+    def infer_controlled(
+        self,
+        query: str,
+        *,
+        rag_target_hint: int = -1,
+        dinitz_budget: int = -1,
+        dinitz_threshold: int = -1,
+        thought_root: int = -1,
+        time_ray_window: int = -1,
+        run_time_ray_async: bool = True,
+    ) -> AEInferenceOutput:
+        """Run E2E inference with versioned, request-local C ABI controls."""
+        if not self._has_infer_v1:
+            if any((dinitz_budget != -1, dinitz_threshold != -1, thought_root != -1,
+                    time_ray_window != -1, not run_time_ray_async)):
+                raise RuntimeError("Controlled inference requires a newer libae_mind1.so")
+            return self.infer_legacy(query, rag_target_hint)
+
+        request = _CAEInferenceRequest()
+        self._lib.ae_inference_request_init(ctypes.byref(request))
+        query_bytes = query.encode("utf-8")
+        request.query_utf8 = query_bytes
+        request.rag_target_hint = int(rag_target_hint)
+        request.dinitz_budget = int(dinitz_budget)
+        request.dinitz_threshold = int(dinitz_threshold)
+        request.thought_root = int(thought_root)
+        request.time_ray_window = int(time_ray_window)
+        request.run_time_ray_async = int(bool(run_time_ray_async))
+
+        metrics = _CAEInferenceMetrics()
+        rc = self._lib.ae_engine_infer_v1(
+            self._handle, ctypes.byref(request), ctypes.byref(metrics)
+        )
+        if rc != 0:
+            message = ""
+            if self._has_copy_output:
+                required = ctypes.c_size_t()
+                self._lib.ae_engine_copy_last_output(
+                    self._handle, 5, None, 0, ctypes.byref(required)
+                )
+                error_buffer = ctypes.create_string_buffer(required.value or 1)
+                self._lib.ae_engine_copy_last_output(
+                    self._handle, 5, error_buffer, len(error_buffer), ctypes.byref(required)
+                )
+                message = error_buffer.value.decode("utf-8", errors="replace")
+            raise RuntimeError(f"ae_engine_infer_v1 failed with status {rc}: {message}")
+
+        return self._decode_result(query, metrics)
+
+    def _decode_result(self, query: str, metrics: _CAEInferenceMetrics) -> AEInferenceOutput:
         ast_bytes = self._lib.ae_engine_get_last_ast(self._handle)
         trace_bytes = self._lib.ae_engine_get_last_trace(self._handle)
         nl_bytes = self._lib.ae_engine_get_last_nl(self._handle)
@@ -212,10 +326,8 @@ class AEArchEngine:
             ast_prompt=ast_bytes.decode("utf-8", errors="replace") if ast_bytes else "",
             explainable_trace=trace_bytes.decode("utf-8", errors="replace") if trace_bytes else "",
             nl_text=nl_bytes.decode("utf-8", errors="replace") if nl_bytes else "",
-            nl_feedback=(
-                nl_feedback_bytes.decode("utf-8", errors="replace")
-                if nl_feedback_bytes else ""
-            ),
+            nl_feedback=(nl_feedback_bytes.decode("utf-8", errors="replace")
+                         if nl_feedback_bytes else ""),
             nl_cluster_recall=float(metrics.nl_cluster_recall),
             nl_cluster_precision=float(metrics.nl_cluster_precision),
             nl_reparsed_morphemes=int(metrics.nl_reparsed_morphemes),

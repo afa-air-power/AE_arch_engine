@@ -18,6 +18,7 @@ option(AE_BUILD_TESTS "Build C++23 and Python unit tests" ON)
 option(AE_BUILD_PYBIND11 "Build optional native pybind11 Python extension" OFF)
 option(AE_ENABLE_NATIVE_OPT "Enable -O3 -march=native CPU optimizations" ON)
 option(AE_ENABLE_HIP_TESTS "Register the Vega 7 HIP smoke test with CTest" OFF)
+option(AE_BUILD_EXAMPLES "Build the C ABI end-to-end example" ON)
 
 find_package(Threads REQUIRED)
 
@@ -63,6 +64,21 @@ endif()
 if(AE_BUILD_BENCHMARK)
     add_executable(ae_bench src/main_bench.cpp)
     target_link_libraries(ae_bench PRIVATE ae_mind1_core Threads::Threads)
+endif()
+
+if(AE_BUILD_EXAMPLES AND AE_BUILD_SHARED)
+    add_executable(ae_c_api_e2e examples/c_api_e2e.c)
+    target_link_libraries(ae_c_api_e2e PRIVATE ae_mind1)
+    if(AE_BUILD_TESTS)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(
+                NAME AE_CApiEndToEnd
+                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_c_api_e2e.py
+                    --binary $<TARGET_FILE:ae_c_api_e2e>
+            )
+        endif()
+    endif()
 endif()
 
 if(AE_BUILD_PYBIND11)
@@ -126,7 +142,10 @@ if(AE_BUILD_TESTS)
     if(Python3_Interpreter_FOUND AND AE_BUILD_SHARED)
         add_test(
             NAME AE_PythonBindingsTests
-            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bindings.py
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/bindings:$<TARGET_FILE_DIR:ae_mind1>"
+                "AE_ENGINE_LIB=$<TARGET_FILE:ae_mind1>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bindings.py
         )
     endif()
     if(Python3_Interpreter_FOUND)
@@ -221,7 +240,9 @@ if(AE_BUILD_TESTS)
             )
             add_test(
                 NAME AE_SubjectBenchmarks
-                COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_benchmarks.py
+                COMMAND ${CMAKE_COMMAND} -E env
+                    "PYTHONPATH=$<TARGET_FILE_DIR:ae_mind_pybind>:${CMAKE_CURRENT_SOURCE_DIR}"
+                    ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_benchmarks.py
             )
         endif()
         if(AE_ENABLE_HIP_TESTS)

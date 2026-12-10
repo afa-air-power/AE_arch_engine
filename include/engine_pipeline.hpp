@@ -6,6 +6,7 @@
 // ADR: docs/adr/0010-unified-pipeline.md
 // ============================================================================
 
+#include "config.h"
 #include "algorithm_features.hpp"
 #include "dinitz_decoder.hpp"
 #include "lang/parser.hpp"
@@ -112,11 +113,12 @@ struct CoreSignals {
 
 class AEEnginePipeline {
 public:
-    static constexpr int DEFAULT_SUBGRAPH_NODES = 64;
+    static constexpr int DEFAULT_SUBGRAPH_NODES = AE_CONFIG_DEFAULT_SUBGRAPH_NODES;
 
     // ADR-0010: docs/adr/0010-unified-pipeline.md
     // Единственный источник топологии: из topology строятся и MST, и поток.
-    explicit AEEnginePipeline(int rag_nodes = 100000, int rag_avg_degree = 6);
+    explicit AEEnginePipeline(int rag_nodes = AE_CONFIG_DEFAULT_RAG_NODES,
+                              int rag_avg_degree = AE_CONFIG_DEFAULT_RAG_AVG_DEGREE);
 
     // ADR-0002: docs/adr/0002-morphemic-patricia-trie.md
     // ADR-0011: docs/adr/0011-c-abi-and-python-bindings.md

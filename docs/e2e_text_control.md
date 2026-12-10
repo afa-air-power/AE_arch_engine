@@ -1,7 +1,8 @@
 # Воспроизводимый text → text E2E
 
-`tools/e2e_text_control.py` — минимальный пример текущего единственного
-pipeline-входа `infer_with_control`. Он явно показывает границу запроса:
+`tools/e2e_text_control.py` демонстрирует полный управляемый pipeline через
+pybind11. Для интеграции из C, Rust, Go или ctypes предусмотрен отдельный
+версионированный C ABI E2E (`ae_engine_infer_v1` и `examples/c_api_e2e.c`).
 
 ```text
 query → ControlContext → AEEnginePipeline → wave trace/control feedback → AST/NL text
@@ -42,6 +43,26 @@ python tools/e2e_text_control.py \
 детерминированного примера по умолчанию используется `False`. Результат
 содержит исходный контекст, агрегаты pipeline, `wave_control_feedback.tokens`,
 `ast.ast_text` и `natural_language.text`/`consistent`.
+
+## C ABI E2E
+
+После обычной CMake-сборки доступен standalone пример, не требующий pybind11:
+
+```bash
+cmake -S . -B build -DAE_BUILD_EXAMPLES=ON
+cmake --build build -j"$(nproc)"
+./build/ae_c_api_e2e --query "граф знаний" --target-hint 42 \\
+  --dinitz-budget 100 --thought-root 8 --time-ray-window 4 --sync-time-ray
+```
+
+`ae_engine_infer_v1` принимает versioned request с target hint, budget/threshold
+Диница, корнем графа, окном Time-Ray и sync/async-флагом. Все параметры имеют
+safe-default `-1`; async-флаг по умолчанию включён. Настройки запроса не требуют
+изменения существующей функции `ae_engine_infer`. Результаты копируются в caller-owned buffers через
+`ae_engine_copy_last_output` (сначала запрос размера); API публикует функции
+для получения версии ABI и размера структур. Обработка исключений не выпускает
+C++-исключения через ABI. Один handle нужно синхронизировать извне при
+параллельном использовании; независимые handles можно вызывать отдельно.
 
 ## Контракт
 

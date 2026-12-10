@@ -94,4 +94,9 @@ docs/adr/find.sh 0011
 [bindings/pybind_module.cpp](../../bindings/pybind_module.cpp).
 
 - Сборка: [CMakeLists.txt](../../CMakeLists.txt) (`libae_mind1`), [Makefile](../../Makefile).
-- Тесты: [tests/test_bindings.py](../../tests/test_bindings.py).
+- C ABI/ctypes: [tests/test_bindings.py](../../tests/test_bindings.py).
+- Опциональный pybind11-контур: [tests/test_wave_trainer_bindings.py](../../tests/test_wave_trainer_bindings.py),
+  [tests/test_wave_runtime_integration.py](../../tests/test_wave_runtime_integration.py) и
+  [tests/test_e2e_text_control.py](../../tests/test_e2e_text_control.py) регистрируются
+  при `AE_BUILD_PYBIND11=ON`; [tests/test_response_contract.py](../../tests/test_response_contract.py)
+  регистрируется независимо от pybind11 при наличии Python.
