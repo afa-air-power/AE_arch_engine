@@ -200,6 +200,18 @@ if(AE_BUILD_TESTS)
             COMMAND ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_visualize_wave_experiment.py
         )
         add_test(
+            NAME AE_TrizDatasetTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_triz_dataset.py
+        )
+        add_test(
+            NAME AE_TrizWaveTeacherTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
+                ${Python3_EXECUTABLE} -m pytest -q ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_triz_wave_teacher.py
+        )
+        add_test(
             NAME AE_SemanticQualityHarnessTests
             COMMAND ${CMAKE_COMMAND} -E env
                 "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}"
